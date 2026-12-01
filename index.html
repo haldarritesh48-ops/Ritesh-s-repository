@@ -1,0 +1,3107 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DriveOps VRMS — Enterprise Vehicle Rental Management</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            navy: { 950: '#070D19', 900: '#0F172A', 800: '#1E293B', 700: '#334155' },
+            brand: { 50: '#EFF6FF', 100: '#DBEAFE', 500: '#3B82F6', 600: '#2563EB', 700: '#1D4ED8' }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Icons, Charts, PDF & Excel Export Libraries -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #printable-invoice, #printable-invoice * { visibility: visible !important; }
+      #printable-invoice { position: fixed; left: 0; top: 0; width: 100%; background: white; padding: 24px; box-shadow: none !important; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="min-h-screen flex bg-slate-50">
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-68 bg-navy-900 text-slate-300 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0 border-r border-slate-800">
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800/80 bg-navy-950/60">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/30">
+            <i data-lucide="car-front" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <div class="text-sm font-bold text-white tracking-tight leading-none">DriveOps <span class="text-blue-400">VRMS</span></div>
+            <div class="text-[11px] text-slate-400 mt-0.5" id="sidebar-company-name">Apex Mobility Pvt Ltd</div>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm"></nav>
+
+      <!-- Bottom Operator Switcher Panel -->
+      <div class="p-3 border-t border-slate-800 bg-navy-950/50 space-y-2">
+        <div class="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-navy-800/80 border border-slate-700/60">
+          <div id="user-avatar" class="w-9 h-9 rounded-lg bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0">A</div>
+          <div class="min-w-0 flex-1">
+            <div id="user-name" class="text-xs font-semibold text-white truncate">User</div>
+            <div id="user-role-badge" class="text-[11px] text-blue-400 font-medium">Admin</div>
+          </div>
+        </div>
+        <div>
+          <label for="operator-switcher" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1 mb-1">Switch Active Panel</label>
+          <select id="operator-switcher" onchange="switchOperator(this.value)"
+            class="w-full px-2.5 py-1.5 rounded-lg bg-navy-800 border border-slate-700 text-xs font-medium text-slate-200 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- TOP BAR -->
+      <header class="h-16 bg-white border-b border-slate-200 px-4 lg:px-7 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 id="page-title" class="text-lg font-bold text-slate-900 leading-tight">Dashboard</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Real-time fleet & business overview</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button onclick="openBookingModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> <span class="hidden sm:inline">New Booking</span>
+          </button>
+          <button onclick="openNotificationsModal()" class="relative p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition" title="Notifications & Maintenance Alerts">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notif-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN VIEWPORT -->
+      <main id="main-content" class="flex-1 p-4 lg:p-7 max-w-[1600px] w-full mx-auto fade-in"></main>
+    </div>
+  </div>
+
+  <!-- UNIVERSAL MODAL CONTAINER -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div id="modal-box" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">Modal</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+   1. UTILITIES, SECURITY & PERSISTENCE LAYER
+============================================================================ */
+const DB_KEY = 'driveops_vrms_db_v1';
+const OPERATOR_KEY = 'driveops_vrms_operator_v1';
+
+let db = null;
+let currentUser = null;
+let currentPage = 'dashboard';
+let bookingViewMode = 'list'; // 'list' | 'calendar'
+let calendarDate = new Date();
+let activeReportTab = 'revenue';
+let chartInstances = {};
+
+function esc(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function uid(prefix = 'ID') {
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+}
+
+function money(val) {
+  const num = Number(val) || 0;
+  const sym = db?.settings?.currencySymbol || '₹';
+  return `${sym}${num.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+function pdfMoney(val) {
+  const num = Number(val) || 0;
+  return `Rs. ${num.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+function fmtDate(dt) {
+  if (!dt) return '—';
+  const d = new Date(dt);
+  if (isNaN(d)) return dt;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function fmtDateTime(dt) {
+  if (!dt) return '—';
+  const d = new Date(dt);
+  if (isNaN(d)) return dt;
+  return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function toInputDateTime(dateObj) {
+  const d = new Date(dateObj);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+function formatWhatsAppNumber(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const cc = String(db?.settings?.defaultCountryCode || '91').replace(/\D/g, '');
+  if (digits.length === 10 && cc) return cc + digits;
+  return digits;
+}
+
+function showToast(message, type = 'success') {
+  const colors = {
+    success: 'bg-emerald-600 text-white border-emerald-500',
+    error: 'bg-red-600 text-white border-red-500',
+    warning: 'bg-amber-500 text-white border-amber-400',
+    info: 'bg-navy-900 text-white border-slate-700'
+  };
+  const icons = { success: 'check-circle', error: 'alert-circle', warning: 'alert-triangle', info: 'info' };
+  const el = document.createElement('div');
+  el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold fade-in ${colors[type] || colors.info}`;
+  el.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="flex-1">${esc(message)}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  lucide.createIcons();
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 250); }, 3400);
+}
+
+function vehicleFallbackSvg(category) {
+  const label = encodeURIComponent(category || 'Vehicle');
+  return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240"><rect width="400" height="240" fill="%230F172A"/><circle cx="200" cy="110" r="46" fill="%231E293B"/><path d="M165 120 h70 l-8-22 h-54 z" fill="%233B82F6"/><text x="200" y="185" fill="%2394A3B8" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">${label}</text></svg>`;
+}
+
+/* ============================================================================
+   2. SEED DATA & DATABASE INITIALIZATION
+============================================================================ */
+function createSeedDB() {
+  const now = new Date();
+  const daysOffset = (d, hr = 10) => {
+    const x = new Date(now);
+    x.setDate(x.getDate() + d);
+    x.setHours(hr, 0, 0, 0);
+    return toInputDateTime(x);
+  };
+  const monthDate = (monthsAgo, day = 12) => {
+    const x = new Date(now.getFullYear(), now.getMonth() - monthsAgo, day, 10, 0, 0);
+    return toInputDateTime(x);
+  };
+
+  return {
+    settings: {
+      companyName: 'Apex Mobility Pvt Ltd',
+      companyPhone: '+91 98200 11223',
+      companyEmail: 'support@apexmobility.in',
+      companyAddress: 'Plot 42, Baner Road, Pune, Maharashtra 411045',
+      gstNumber: '27AABCA9021K1Z5',
+      gstRate: 5,
+      currencySymbol: '₹',
+      defaultCountryCode: '91',
+      autoConfirmBookings: true,
+      lateFeeMultiplier: 1.5,
+      defaultDailyKmLimit: 250,
+      extraKmDefaultRate: 14,
+      maintenanceIntervalKm: 10000
+    },
+    staff: [
+      { id: 'STF-001', name: 'Arjun Mehta', email: 'admin@driveops.in', mobile: '9820011223', role: 'Admin', active: true, permissions: ['vehicles','customers','bookings','payments','returns','expenses','reports','staff','settings','delete'], createdAt: monthDate(6, 1) },
+      { id: 'STF-002', name: 'Priya Nair', email: 'manager@driveops.in', mobile: '9820044556', role: 'Manager', active: true, permissions: ['vehicles','customers','bookings','payments','returns','expenses','reports'], createdAt: monthDate(5, 10) },
+      { id: 'STF-003', name: 'Rohan Deshmukh', email: 'staff@driveops.in', mobile: '9820077889', role: 'Staff', active: true, permissions: ['vehicles','customers','bookings','payments','returns'], createdAt: monthDate(3, 15) }
+    ],
+    vehicles: [
+      { id: 'VEH-101', name: 'Swift VXi', brand: 'Maruti Suzuki', model: '2024', regNo: 'MH 12 WX 4521', category: 'Car', fuelType: 'Petrol', transmission: 'Manual', seats: 5, pricePerDay: 1800, dailyKmLimit: 250, extraKmRate: 10, odometer: 18420, lastServiceOdometer: 15000, nextServiceDate: daysOffset(25).slice(0,10), status: 'Available', maintenanceStatus: 'Good', image: 'https://images.unsplash.com/photo-1549317661-bd82c8ce0db2?auto=format&fit=crop&w=600&q=70' },
+      { id: 'VEH-102', name: 'Thar 4x4 Hardtop', brand: 'Mahindra', model: '2024', regNo: 'MH 14 JK 9081', category: 'SUV', fuelType: 'Diesel', transmission: 'Automatic', seats: 4, pricePerDay: 4200, dailyKmLimit: 250, extraKmRate: 18, odometer: 29450, lastServiceOdometer: 20000, nextServiceDate: daysOffset(4).slice(0,10), status: 'Rented', maintenanceStatus: 'Due Soon', image: 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=600&q=70' },
+      { id: 'VEH-103', name: 'E-Class LWB', brand: 'Mercedes-Benz', model: '2023', regNo: 'MH 01 EE 0007', category: 'Luxury', fuelType: 'Petrol', transmission: 'Automatic', seats: 5, pricePerDay: 11500, dailyKmLimit: 200, extraKmRate: 45, odometer: 12100, lastServiceOdometer: 10000, nextServiceDate: daysOffset(45).slice(0,10), status: 'Available', maintenanceStatus: 'Good', image: 'https://images.unsplash.com/photo-1617531653332-bd46c24f2068?auto=format&fit=crop&w=600&q=70' },
+      { id: 'VEH-104', name: 'Classic 350', brand: 'Royal Enfield', model: '2024', regNo: 'MH 12 RT 3319', category: 'Bike', fuelType: 'Petrol', transmission: 'Manual', seats: 2, pricePerDay: 950, dailyKmLimit: 180, extraKmRate: 6, odometer: 8900, lastServiceOdometer: 5000, nextServiceDate: daysOffset(18).slice(0,10), status: 'Rented', maintenanceStatus: 'Good', image: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=600&q=70' },
+      { id: 'VEH-105', name: 'Innova Crysta ZX', brand: 'Toyota', model: '2023', regNo: 'MH 12 PQ 7742', category: 'SUV', fuelType: 'Diesel', transmission: 'Automatic', seats: 7, pricePerDay: 3800, dailyKmLimit: 300, extraKmRate: 16, odometer: 41200, lastServiceOdometer: 40000, nextServiceDate: daysOffset(60).slice(0,10), status: 'Available', maintenanceStatus: 'Good', image: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=600&q=70' },
+      { id: 'VEH-106', name: 'Urbania 13-Seater', brand: 'Force Motors', model: '2024', regNo: 'MH 12 VN 8820', category: 'Van', fuelType: 'Diesel', transmission: 'Manual', seats: 13, pricePerDay: 6500, dailyKmLimit: 300, extraKmRate: 24, odometer: 22600, lastServiceOdometer: 20000, nextServiceDate: daysOffset(-2).slice(0,10), status: 'Maintenance', maintenanceStatus: 'In Service', image: 'https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=600&q=70' },
+      { id: 'VEH-107', name: 'Nexon EV Max', brand: 'Tata', model: '2024', regNo: 'MH 12 EV 1094', category: 'Car', fuelType: 'Electric', transmission: 'Automatic', seats: 5, pricePerDay: 2600, dailyKmLimit: 220, extraKmRate: 12, odometer: 14300, lastServiceOdometer: 10000, nextServiceDate: daysOffset(30).slice(0,10), status: 'Available', maintenanceStatus: 'Good', image: 'https://images.unsplash.com/photo-1560958089-b8a1929cea89?auto=format&fit=crop&w=600&q=70' }
+    ],
+    customers: [
+      { id: 'CUS-101', name: 'Vikramaditya Kulkarni', mobile: '9823011200', email: 'vikram.k@gmail.com', address: 'Kothrud, Pune, MH', idType: 'Aadhaar', idNumber: 'XXXX-XXXX-4821', dlNumber: 'MH1220180045123', dlExpiry: '2031-08-15', verificationStatus: 'Verified', createdAt: monthDate(4, 5) },
+      { id: 'CUS-102', name: 'Sneha Joshi', mobile: '9765432109', email: 'sneha.joshi@outlook.com', address: 'Indiranagar, Bengaluru, KA', idType: 'Passport', idNumber: 'Z4891204', dlNumber: 'KA0320190098711', dlExpiry: '2030-03-20', verificationStatus: 'Verified', createdAt: monthDate(3, 18) },
+      { id: 'CUS-103', name: 'Kabir Malhotra', mobile: '9811122334', email: 'kabir.m@corp.in', address: 'Bandra West, Mumbai, MH', idType: 'Aadhaar', idNumber: 'XXXX-XXXX-9103', dlNumber: 'MH0220160071234', dlExpiry: '2029-11-10', verificationStatus: 'Verified', createdAt: monthDate(2, 11) },
+      { id: 'CUS-104', name: 'Ananya Sharma', mobile: '9988776655', email: 'ananya.s@gmail.com', address: 'Viman Nagar, Pune, MH', idType: 'Aadhaar', idNumber: 'XXXX-XXXX-3329', dlNumber: 'MH1220210012399', dlExpiry: '2034-06-01', verificationStatus: 'Pending', createdAt: monthDate(0, 4) }
+    ],
+    bookings: [
+      { id: 'BKG-2001', customerId: 'CUS-101', vehicleId: 'VEH-103', pickupDate: monthDate(3, 8), returnDate: monthDate(3, 11), days: 3, ratePerDay: 11500, baseAmount: 34500, discount: 1500, taxPercent: 5, taxAmount: 1650, extraCharges: 0, totalAmount: 34650, securityDeposit: 15000, status: 'Completed', notes: 'Corporate wedding VIP transfer', createdAt: monthDate(3, 6) },
+      { id: 'BKG-2002', customerId: 'CUS-102', vehicleId: 'VEH-105', pickupDate: monthDate(2, 14), returnDate: monthDate(2, 19), days: 5, ratePerDay: 3800, baseAmount: 19000, discount: 0, taxPercent: 5, taxAmount: 950, extraCharges: 1400, totalAmount: 21350, securityDeposit: 5000, status: 'Completed', notes: 'Goa family road trip', createdAt: monthDate(2, 12) },
+      { id: 'BKG-2003', customerId: 'CUS-103', vehicleId: 'VEH-101', pickupDate: monthDate(1, 10), returnDate: monthDate(1, 14), days: 4, ratePerDay: 1800, baseAmount: 7200, discount: 200, taxPercent: 5, taxAmount: 350, extraCharges: 0, totalAmount: 7350, securityDeposit: 3000, status: 'Completed', notes: 'Local client visits', createdAt: monthDate(1, 9) },
+      { id: 'BKG-2004', customerId: 'CUS-101', vehicleId: 'VEH-102', pickupDate: daysOffset(-2, 9), returnDate: daysOffset(2, 18), days: 5, ratePerDay: 4200, baseAmount: 21000, discount: 0, taxPercent: 5, taxAmount: 1050, extraCharges: 0, totalAmount: 22050, securityDeposit: 7000, status: 'Active', notes: 'Lonavala weekend expedition', createdAt: daysOffset(-3, 14) },
+      { id: 'BKG-2005', customerId: 'CUS-103', vehicleId: 'VEH-104', pickupDate: daysOffset(-1, 11), returnDate: daysOffset(1, 11), days: 2, ratePerDay: 950, baseAmount: 1900, discount: 0, taxPercent: 5, taxAmount: 95, extraCharges: 0, totalAmount: 1995, securityDeposit: 2000, status: 'Active', notes: 'Lavasa ride', createdAt: daysOffset(-2, 16) },
+      { id: 'BKG-2006', customerId: 'CUS-102', vehicleId: 'VEH-107', pickupDate: daysOffset(3, 10), returnDate: daysOffset(6, 10), days: 3, ratePerDay: 2600, baseAmount: 7800, discount: 300, taxPercent: 5, taxAmount: 375, extraCharges: 0, totalAmount: 7875, securityDeposit: 4000, status: 'Confirmed', notes: 'Airport pickup & city commute', createdAt: daysOffset(-1, 12) }
+    ],
+    payments: [
+      { id: 'PAY-5001', bookingId: 'BKG-2001', customerId: 'CUS-101', type: 'Rental Payment', mode: 'Online', amount: 34650, date: monthDate(3, 11), reference: 'RAZOR-991823', notes: 'Full settlement' },
+      { id: 'PAY-5002', bookingId: 'BKG-2002', customerId: 'CUS-102', type: 'Advance', amount: 10000, mode: 'UPI', date: monthDate(2, 12), reference: 'UPI-41289012', notes: 'Booking advance' },
+      { id: 'PAY-5003', bookingId: 'BKG-2002', customerId: 'CUS-102', type: 'Final Settlement', amount: 11350, mode: 'Card', date: monthDate(2, 19), reference: 'POS-7721', notes: 'Included extra km charges' },
+      { id: 'PAY-5004', bookingId: 'BKG-2003', customerId: 'CUS-103', type: 'Rental Payment', amount: 7350, mode: 'UPI', date: monthDate(1, 14), reference: 'UPI-55219831', notes: 'Settled on return' },
+      { id: 'PAY-5005', bookingId: 'BKG-2004', customerId: 'CUS-101', type: 'Advance', amount: 10000, mode: 'UPI', date: daysOffset(-3, 15), reference: 'UPI-88341201', notes: 'Advance rental payment' },
+      { id: 'PAY-5006', bookingId: 'BKG-2004', customerId: 'CUS-101', type: 'Security Deposit', amount: 7000, mode: 'Card', date: daysOffset(-2, 9), reference: 'HOLD-4401', notes: 'Refundable deposit' },
+      { id: 'PAY-5007', bookingId: 'BKG-2005', customerId: 'CUS-103', type: 'Advance', amount: 1000, mode: 'Cash', date: daysOffset(-1, 11), reference: 'CASH-204', notes: 'Partial advance' },
+      { id: 'PAY-5008', bookingId: 'BKG-2006', customerId: 'CUS-102', type: 'Advance', amount: 3000, mode: 'Online', date: daysOffset(-1, 13), reference: 'PAYU-8192', notes: 'Confirmed advance' }
+    ],
+    returns: [
+      { id: 'RET-3001', bookingId: 'BKG-2001', vehicleId: 'VEH-103', actualReturnDate: monthDate(3, 11), startKm: 11520, returnKm: 12100, kmDriven: 580, fuelLevel: 'Full', damages: [], lateCharge: 0, extraKmCharge: 0, damageCharge: 0, fuelCharge: 0, totalExtraCharge: 0, notes: 'Clean return, zero scratches', processedBy: 'Arjun Mehta' },
+      { id: 'RET-3002', bookingId: 'BKG-2002', vehicleId: 'VEH-105', actualReturnDate: monthDate(2, 19), startKm: 39612, returnKm: 41200, kmDriven: 1588, fuelLevel: '3/4', damages: [], lateCharge: 0, extraKmCharge: 1400, damageCharge: 0, fuelCharge: 0, totalExtraCharge: 1400, notes: '88 extra km billed @ Rs.16/km', processedBy: 'Priya Nair' }
+    ],
+    expenses: [
+      { id: 'EXP-4001', category: 'Maintenance & Repair', vehicleId: 'VEH-105', amount: 6400, date: monthDate(2, 22).slice(0,10), description: '40,000 km periodic service & oil change', vendor: 'DSK Toyota Service' },
+      { id: 'EXP-4002', category: 'Insurance', vehicleId: 'VEH-103', amount: 18500, date: monthDate(1, 5).slice(0,10), description: 'Zero-dep commercial insurance renewal', vendor: 'ICICI Lombard' },
+      { id: 'EXP-4003', category: 'Maintenance & Repair', vehicleId: 'VEH-106', amount: 4800, date: daysOffset(-1).slice(0,10), description: 'Brake pad replacement & AC servicing', vendor: 'Force Fleet Care' },
+      { id: 'EXP-4004', category: 'Fuel & Wash', vehicleId: '', amount: 2400, date: daysOffset(-3).slice(0,10), description: 'Monthly fleet detailing & foam wash', vendor: '3M Car Care' }
+    ],
+    activityLogs: [
+      { id: 'LOG-1', user: 'Arjun Mehta', role: 'Admin', action: 'System Initialized', details: 'Loaded Apex Mobility fleet database', timestamp: daysOffset(-3, 9) },
+      { id: 'LOG-2', user: 'Priya Nair', role: 'Manager', action: 'Created Booking', details: 'BKG-2004 for Vikramaditya Kulkarni (Thar 4x4)', timestamp: daysOffset(-3, 14) },
+      { id: 'LOG-3', user: 'Rohan Deshmukh', role: 'Staff', action: 'Recorded Payment', details: 'Advance Rs. 1,000 received via Cash for BKG-2005', timestamp: daysOffset(-1, 11) }
+    ],
+    notifications: [
+      { id: 'NTF-1', channel: 'WhatsApp', recipient: 'Vikramaditya Kulkarni (9823011200)', message: 'Booking BKG-2004 is Active. Pickup completed for Thar 4x4 Hardtop.', timestamp: daysOffset(-2, 9) },
+      { id: 'NTF-2', channel: 'Email', recipient: 'sneha.joshi@outlook.com', message: 'Booking Confirmation BKG-2006 for Nexon EV Max.', timestamp: daysOffset(-1, 12) }
+    ]
+  };
+}
+
+function initDB() {
+  const raw = localStorage.getItem(DB_KEY);
+  if (raw) {
+    try {
+      db = JSON.parse(raw);
+      if (!db.settings.defaultCountryCode) db.settings.defaultCountryCode = '91';
+      return;
+    } catch (e) { console.error('Corrupt DB, resetting...', e); }
+  }
+  db = createSeedDB();
+  saveDB();
+}
+
+function saveDB() {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  updateNotificationBadge();
+}
+
+function logActivity(action, details) {
+  if (!db || !currentUser) return;
+  db.activityLogs.unshift({
+    id: uid('LOG'),
+    user: currentUser.name,
+    role: currentUser.role,
+    action,
+    details,
+    timestamp: new Date().toISOString()
+  });
+  if (db.activityLogs.length > 200) db.activityLogs.length = 200;
+  saveDB();
+}
+
+function logNotification(channel, recipient, message) {
+  db.notifications.unshift({
+    id: uid('NTF'),
+    channel,
+    recipient,
+    message,
+    timestamp: new Date().toISOString()
+  });
+  saveDB();
+}
+
+/* ============================================================================
+   3. OPERATOR / ROLE ACCESS (NO LOGIN GATE)
+============================================================================ */
+function hasPerm(perm) {
+  if (!currentUser) return true;
+  if (currentUser.role === 'Admin') return true;
+  return Array.isArray(currentUser.permissions) && currentUser.permissions.includes(perm);
+}
+
+function renderOperatorPanel() {
+  if (!currentUser) return;
+  document.getElementById('user-name').textContent = currentUser.name;
+  document.getElementById('user-role-badge').textContent = currentUser.role;
+  document.getElementById('user-avatar').textContent = currentUser.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('sidebar-company-name').textContent = db.settings.companyName;
+
+  const sel = document.getElementById('operator-switcher');
+  if (sel) {
+    sel.innerHTML = db.staff.filter(s => s.active).map(s =>
+      `<option value="${s.id}" ${s.id === currentUser.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.role)})</option>`
+    ).join('');
+  }
+}
+
+function switchOperator(staffId) {
+  const found = db.staff.find(s => s.id === staffId && s.active);
+  if (!found) return;
+  currentUser = found;
+  localStorage.setItem(OPERATOR_KEY, found.id);
+  logActivity('Switched Panel', `Active operator set to ${found.name} (${found.role})`);
+  renderOperatorPanel();
+  const activeItem = NAV_ITEMS.find(i => i.id === currentPage);
+  if (activeItem && activeItem.perm && !hasPerm(activeItem.perm)) {
+    navigate('dashboard');
+  } else {
+    renderSidebar();
+    renderCurrentPage();
+  }
+  showToast(`Switched to ${found.name} (${found.role})`, 'info');
+}
+
+function enterApp() {
+  renderOperatorPanel();
+  renderSidebar();
+  updateNotificationBadge();
+  navigate('dashboard');
+}
+
+/* ============================================================================
+   4. NAVIGATION & SHELL HELPERS
+============================================================================ */
+const NAV_ITEMS = [
+  { id: 'dashboard', label: 'Admin Dashboard', icon: 'layout-dashboard', perm: null },
+  { id: 'vehicles', label: 'Vehicle Fleet', icon: 'car', perm: 'vehicles' },
+  { id: 'customers', label: 'Customers', icon: 'users', perm: 'customers' },
+  { id: 'bookings', label: 'Bookings & Calendar', icon: 'calendar-check', perm: 'bookings' },
+  { id: 'returns', label: 'Vehicle Returns', icon: 'rotate-ccw', perm: 'returns' },
+  { id: 'payments', label: 'Payments & Refunds', icon: 'credit-card', perm: 'payments' },
+  { id: 'expenses', label: 'Expenses & Service', icon: 'wrench', perm: 'expenses' },
+  { id: 'reports', label: 'Reports & Analytics', icon: 'bar-chart-3', perm: 'reports' },
+  { id: 'staff', label: 'Staff & Audit Log', icon: 'shield-check', perm: 'staff' },
+  { id: 'settings', label: 'Business Settings', icon: 'settings', perm: 'settings' }
+];
+
+function renderSidebar() {
+  const nav = document.getElementById('sidebar-nav');
+  const activeCount = db.bookings.filter(b => b.status === 'Active').length;
+  nav.innerHTML = NAV_ITEMS.filter(item => !item.perm || hasPerm(item.perm)).map(item => {
+    const active = currentPage === item.id;
+    const badge = item.id === 'returns' && activeCount > 0
+      ? `<span class="ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full bg-blue-600 text-white">${activeCount}</span>` : '';
+    return `
+      <button onclick="navigate('${item.id}')"
+        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition text-left ${active ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25' : 'text-slate-300 hover:bg-navy-800 hover:text-white'}">
+        <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+        <span class="truncate">${item.label}</span>
+        ${badge}
+      </button>`;
+  }).join('');
+  lucide.createIcons();
+}
+
+function toggleMobileSidebar(show) {
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('sidebar-backdrop');
+  if (show) {
+    sb.classList.remove('-translate-x-full');
+    bd.classList.remove('hidden');
+  } else {
+    sb.classList.add('-translate-x-full');
+    bd.classList.add('hidden');
+  }
+}
+
+const PAGE_META = {
+  dashboard: ['Admin Dashboard', 'Real-time fleet utilization, revenue & operations'],
+  vehicles: ['Vehicle Management', 'Fleet inventory, pricing, maintenance & availability'],
+  customers: ['Customer Management', 'KYC verification, driving licenses & rental history'],
+  bookings: ['Booking Management', 'Reservations, auto-billing, calendar & WhatsApp dispatch'],
+  returns: ['Vehicle Return & Inspection', 'Odometer, fuel, damage check & final settlement'],
+  payments: ['Payment & Refund Ledger', 'Cash, UPI, Card, deposits, pending dues & receipts'],
+  expenses: ['Expenses & Maintenance', 'Operating costs, servicing schedule & alerts'],
+  reports: ['Reports & Analytics', 'Revenue, profit/loss & PDF/Excel exports'],
+  staff: ['Staff & Access Control', 'Operator roles, permissions & real-time activity audit trail'],
+  settings: ['System & Business Settings', 'Company profile, WhatsApp country code, tax rules & backup']
+};
+
+function navigate(page) {
+  currentPage = page;
+  toggleMobileSidebar(false);
+  const meta = PAGE_META[page] || ['Dashboard', ''];
+  document.getElementById('page-title').textContent = meta[0];
+  document.getElementById('page-subtitle').textContent = meta[1];
+  renderSidebar();
+  renderCurrentPage();
+}
+
+function renderCurrentPage() {
+  Object.values(chartInstances).forEach(c => { try { c.destroy(); } catch(e){} });
+  chartInstances = {};
+  const map = {
+    dashboard: renderDashboard,
+    vehicles: renderVehicles,
+    customers: renderCustomers,
+    bookings: renderBookings,
+    returns: renderReturns,
+    payments: renderPayments,
+    expenses: renderExpenses,
+    reports: renderReports,
+    staff: renderStaff,
+    settings: renderSettings
+  };
+  (map[currentPage] || renderDashboard)();
+  lucide.createIcons();
+}
+
+function openModal(title, htmlContent, sizeClass = 'max-w-2xl') {
+  const box = document.getElementById('modal-box');
+  box.className = `bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${sizeClass} max-h-[92vh] flex flex-col overflow-hidden fade-in`;
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = htmlContent;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  lucide.createIcons();
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+/* ============================================================================
+   5. FINANCIAL & METRIC HELPERS
+============================================================================ */
+function getBookingFinancials(booking) {
+  const relPayments = db.payments.filter(p => p.bookingId === booking.id);
+  const rentalPaid = relPayments
+    .filter(p => ['Advance', 'Rental Payment', 'Final Settlement'].includes(p.type))
+    .reduce((s, p) => s + Number(p.amount), 0);
+  const refunds = relPayments
+    .filter(p => p.type === 'Cancellation Refund')
+    .reduce((s, p) => s + Number(p.amount), 0);
+  const depositPaid = relPayments
+    .filter(p => p.type === 'Security Deposit')
+    .reduce((s, p) => s + Number(p.amount), 0);
+  const depositRefunded = relPayments
+    .filter(p => p.type === 'Deposit Refund')
+    .reduce((s, p) => s + Number(p.amount), 0);
+
+  const netPaid = Math.max(0, rentalPaid - refunds);
+  const totalBill = booking.status === 'Cancelled' ? 0 : Number(booking.totalAmount || 0);
+  const balanceDue = Math.max(0, totalBill - netPaid);
+  const depositHeld = Math.max(0, depositPaid - depositRefunded);
+
+  return { rentalPaid, refunds, netPaid, totalBill, balanceDue, depositPaid, depositRefunded, depositHeld };
+}
+
+function getMaintenanceAlerts() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const interval = db.settings.maintenanceIntervalKm || 10000;
+  return db.vehicles.filter(v => {
+    const kmSince = (v.odometer || 0) - (v.lastServiceOdometer || 0);
+    const dateDue = v.nextServiceDate && v.nextServiceDate <= todayStr;
+    return v.maintenanceStatus !== 'Good' || v.status === 'Maintenance' || kmSince >= interval * 0.9 || dateDue;
+  });
+}
+
+function updateNotificationBadge() {
+  const alerts = getMaintenanceAlerts();
+  const overdueReturns = db.bookings.filter(b => b.status === 'Active' && new Date(b.returnDate) < new Date());
+  const count = alerts.length + overdueReturns.length;
+  const badge = document.getElementById('notif-badge');
+  if (!badge) return;
+  if (count > 0) {
+    badge.textContent = count;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+function statusBadge(status) {
+  const map = {
+    Available: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    Rented: 'bg-blue-50 text-blue-700 border-blue-200',
+    Maintenance: 'bg-amber-50 text-amber-700 border-amber-200',
+    Verified: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    Pending: 'bg-amber-50 text-amber-700 border-amber-200',
+    Rejected: 'bg-red-50 text-red-700 border-red-200',
+    Confirmed: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    Active: 'bg-blue-50 text-blue-700 border-blue-200',
+    Completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    Cancelled: 'bg-slate-100 text-slate-600 border-slate-200',
+    Good: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'Due Soon': 'bg-amber-50 text-amber-700 border-amber-200',
+    'In Service': 'bg-red-50 text-red-700 border-red-200'
+  };
+  return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${map[status] || 'bg-slate-100 text-slate-700 border-slate-200'}">${esc(status)}</span>`;
+}
+
+function buildWhatsAppBookingUrl(booking, customer, vehicle) {
+  const fin = getBookingFinancials(booking);
+  const waNumber = formatWhatsAppNumber(customer?.mobile);
+  const text =
+    `Hello ${customer?.name || 'Customer'},\n` +
+    `Your booking with *${db.settings.companyName}* is *${booking.status}*!\n\n` +
+    `*Booking ID:* ${booking.id}\n` +
+    `*Vehicle:* ${vehicle?.brand || ''} ${vehicle?.name || ''} (${vehicle?.regNo || ''})\n` +
+    `*Pickup:* ${fmtDateTime(booking.pickupDate)}\n` +
+    `*Return:* ${fmtDateTime(booking.returnDate)} (${booking.days} Day${booking.days > 1 ? 's' : ''})\n` +
+    `*Total Bill:* ${money(booking.totalAmount)}\n` +
+    `*Paid:* ${money(fin.netPaid)}\n` +
+    `*Balance Due:* ${money(fin.balanceDue)}\n\n` +
+    `For support, call ${db.settings.companyPhone}. Thank you!`;
+  return `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
+}
+
+/* ============================================================================
+   6. MODULE 1: ADMIN DASHBOARD
+============================================================================ */
+function renderDashboard() {
+  const totalVehicles = db.vehicles.length;
+  const availableVehicles = db.vehicles.filter(v => v.status === 'Available').length;
+  const rentedVehicles = db.vehicles.filter(v => v.status === 'Rented').length;
+  const totalCustomers = db.customers.length;
+  const activeBookings = db.bookings.filter(b => b.status === 'Active' || b.status === 'Confirmed').length;
+
+  const totalRevenue = db.payments
+    .filter(p => ['Advance', 'Rental Payment', 'Final Settlement'].includes(p.type))
+    .reduce((s, p) => s + Number(p.amount), 0)
+    - db.payments.filter(p => p.type === 'Cancellation Refund').reduce((s, p) => s + Number(p.amount), 0);
+
+  const pendingPayments = db.bookings
+    .filter(b => b.status !== 'Cancelled')
+    .reduce((s, b) => s + getBookingFinancials(b).balanceDue, 0);
+
+  const totalExpenses = db.expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const maintAlerts = getMaintenanceAlerts();
+  const overdueReturns = db.bookings.filter(b => b.status === 'Active' && new Date(b.returnDate) < new Date());
+
+  const kpis = [
+    { label: 'Total Vehicles', val: totalVehicles, sub: `${db.vehicles.filter(v=>v.status==='Maintenance').length} in maintenance`, icon: 'car', color: 'bg-navy-900 text-white' },
+    { label: 'Available Fleet', val: availableVehicles, sub: 'Ready for booking', icon: 'check-circle-2', color: 'bg-emerald-600 text-white' },
+    { label: 'Rented Vehicles', val: rentedVehicles, sub: 'Currently on road', icon: 'navigation', color: 'bg-blue-600 text-white' },
+    { label: 'Total Customers', val: totalCustomers, sub: `${db.customers.filter(c=>c.verificationStatus==='Verified').length} KYC verified`, icon: 'users', color: 'bg-indigo-600 text-white' },
+    { label: 'Active Bookings', val: activeBookings, sub: `${db.bookings.filter(b=>b.status==='Pending').length} pending approval`, icon: 'calendar-clock', color: 'bg-sky-600 text-white' },
+    { label: 'Total Revenue', val: money(totalRevenue), sub: `Net after expenses: ${money(totalRevenue - totalExpenses)}`, icon: 'indian-rupee', color: 'bg-emerald-700 text-white' },
+    { label: 'Pending Payments', val: money(pendingPayments), sub: 'Collectible balance', icon: 'wallet', color: 'bg-amber-600 text-white' }
+  ];
+
+  const recentBookings = [...db.bookings]
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 6);
+
+  document.getElementById('main-content').innerHTML = `
+    ${(maintAlerts.length || overdueReturns.length) ? `
+      <div class="mb-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          </div>
+          <div class="text-xs sm:text-sm">
+            <span class="font-bold text-amber-900">Operational Attention Needed:</span>
+            <span class="text-amber-800 ml-1">${maintAlerts.length} vehicle(s) need maintenance/service check &bull; ${overdueReturns.length} overdue return(s).</span>
+          </div>
+        </div>
+        <button onclick="openNotificationsModal()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">View Alerts</button>
+      </div>` : ''}
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 mb-6">
+      ${kpis.map(k => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold text-slate-500">${k.label}</span>
+            <div class="w-8 h-8 rounded-lg ${k.color} flex items-center justify-center">
+              <i data-lucide="${k.icon}" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="text-xl font-extrabold text-slate-900 tracking-tight">${k.val}</div>
+          <div class="text-[11px] text-slate-500 mt-1 truncate">${k.sub}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+      <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Monthly Revenue vs Expenses</h3>
+            <p class="text-xs text-slate-500">Last 6 months financial performance</p>
+          </div>
+          <button onclick="navigate('reports')" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Full Analytics →</button>
+        </div>
+        <div class="h-64"><canvas id="chart-monthly-revenue"></canvas></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold text-slate-900">Fleet Availability & Categories</h3>
+          <p class="text-xs text-slate-500">Live inventory distribution</p>
+        </div>
+        <div class="h-64 flex items-center justify-center"><canvas id="chart-fleet-status"></canvas></div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Recent Bookings</h3>
+          <p class="text-xs text-slate-500">Latest reservations and active rentals</p>
+        </div>
+        <button onclick="navigate('bookings')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Manage All</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="px-5 py-3 font-semibold">Booking ID</th>
+              <th class="px-5 py-3 font-semibold">Customer</th>
+              <th class="px-5 py-3 font-semibold">Vehicle</th>
+              <th class="px-5 py-3 font-semibold">Pickup → Return</th>
+              <th class="px-5 py-3 font-semibold">Total / Balance</th>
+              <th class="px-5 py-3 font-semibold">Status</th>
+              <th class="px-5 py-3 font-semibold text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${recentBookings.map(b => {
+              const c = db.customers.find(x => x.id === b.customerId) || {};
+              const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+              const fin = getBookingFinancials(b);
+              return `
+                <tr class="hover:bg-slate-50/80 transition">
+                  <td class="px-5 py-3.5 font-bold text-navy-900">${esc(b.id)}</td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-semibold text-slate-900">${esc(c.name || 'Unknown')}</div>
+                    <div class="text-[11px] text-slate-500">${esc(c.mobile || '')}</div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-semibold text-slate-800">${esc(v.brand || '')} ${esc(v.name || '')}</div>
+                    <div class="text-[11px] text-slate-500">${esc(v.regNo || '')}</div>
+                  </td>
+                  <td class="px-5 py-3.5 text-slate-600">${fmtDate(b.pickupDate)} → ${fmtDate(b.returnDate)} <span class="text-[11px] text-slate-400">(${b.days}d)</span></td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-bold text-slate-900">${money(b.totalAmount)}</div>
+                    <div class="text-[11px] ${fin.balanceDue > 0 ? 'text-amber-600 font-semibold' : 'text-emerald-600'}">${fin.balanceDue > 0 ? 'Due: ' + money(fin.balanceDue) : 'Fully Paid'}</div>
+                  </td>
+                  <td class="px-5 py-3.5">${statusBadge(b.status)}</td>
+                  <td class="px-5 py-3.5 text-right">
+                    <button onclick="viewBookingInvoice('${b.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-semibold text-slate-700 transition">Invoice</button>
+                  </td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  initDashboardCharts();
+}
+
+function initDashboardCharts() {
+  const labels = [];
+  const revData = [];
+  const expData = [];
+  const now = new Date();
+
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const m = d.getMonth();
+    const y = d.getFullYear();
+    labels.push(d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }));
+
+    const rev = db.payments
+      .filter(p => {
+        const pd = new Date(p.date);
+        return pd.getMonth() === m && pd.getFullYear() === y && ['Advance', 'Rental Payment', 'Final Settlement'].includes(p.type);
+      })
+      .reduce((s, p) => s + Number(p.amount), 0);
+    const exp = db.expenses
+      .filter(e => {
+        const ed = new Date(e.date);
+        return ed.getMonth() === m && ed.getFullYear() === y;
+      })
+      .reduce((s, e) => s + Number(e.amount), 0);
+
+    revData.push(rev);
+    expData.push(exp);
+  }
+
+  const ctx1 = document.getElementById('chart-monthly-revenue');
+  if (ctx1) {
+    chartInstances.rev = new Chart(ctx1, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Revenue', data: revData, backgroundColor: '#2563EB', borderRadius: 6 },
+          { label: 'Expenses', data: expData, backgroundColor: '#94A3B8', borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+      }
+    });
+  }
+
+  const ctx2 = document.getElementById('chart-fleet-status');
+  if (ctx2) {
+    const avail = db.vehicles.filter(v => v.status === 'Available').length;
+    const rented = db.vehicles.filter(v => v.status === 'Rented').length;
+    const maint = db.vehicles.filter(v => v.status === 'Maintenance').length;
+    chartInstances.fleet = new Chart(ctx2, {
+      type: 'doughnut',
+      data: {
+        labels: ['Available', 'Rented', 'Maintenance'],
+        datasets: [{ data: [avail, rented, maint], backgroundColor: ['#10B981', '#2563EB', '#F59E0B'], borderWidth: 0 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '68%',
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+      }
+    });
+  }
+}
+
+/* ============================================================================
+   7. MODULE 2: VEHICLE MANAGEMENT
+============================================================================ */
+let vehicleFilters = { search: '', category: 'All', status: 'All', fuel: 'All', sort: 'name' };
+
+function renderVehicles() {
+  const categories = ['All', 'Car', 'Bike', 'SUV', 'Luxury', 'Van'];
+  const statuses = ['All', 'Available', 'Rented', 'Maintenance'];
+  const fuels = ['All', 'Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'];
+
+  let list = db.vehicles.filter(v => {
+    const q = vehicleFilters.search.toLowerCase();
+    const matchQ = !q || `${v.name} ${v.brand} ${v.model} ${v.regNo}`.toLowerCase().includes(q);
+    const matchC = vehicleFilters.category === 'All' || v.category === vehicleFilters.category;
+    const matchS = vehicleFilters.status === 'All' || v.status === vehicleFilters.status;
+    const matchF = vehicleFilters.fuel === 'All' || v.fuelType === vehicleFilters.fuel;
+    return matchQ && matchC && matchS && matchF;
+  });
+
+  if (vehicleFilters.sort === 'price_asc') list.sort((a,b) => a.pricePerDay - b.pricePerDay);
+  else if (vehicleFilters.sort === 'price_desc') list.sort((a,b) => b.pricePerDay - a.pricePerDay);
+  else list.sort((a,b) => a.brand.localeCompare(b.brand));
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-xs flex flex-wrap items-center gap-3 justify-between">
+      <div class="flex flex-wrap items-center gap-2.5 flex-1">
+        <div class="relative min-w-[210px] flex-1 max-w-xs">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+          <input type="text" value="${esc(vehicleFilters.search)}" oninput="vehicleFilters.search=this.value; renderVehicles()"
+            placeholder="Search name, brand, reg no..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-600 outline-none" />
+        </div>
+        <select onchange="vehicleFilters.category=this.value; renderVehicles()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+          ${categories.map(c => `<option value="${c}" ${vehicleFilters.category===c?'selected':''}>Category: ${c}</option>`).join('')}
+        </select>
+        <select onchange="vehicleFilters.status=this.value; renderVehicles()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+          ${statuses.map(s => `<option value="${s}" ${vehicleFilters.status===s?'selected':''}>Status: ${s}</option>`).join('')}
+        </select>
+        <select onchange="vehicleFilters.fuel=this.value; renderVehicles()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+          ${fuels.map(f => `<option value="${f}" ${vehicleFilters.fuel===f?'selected':''}>Fuel: ${f}</option>`).join('')}
+        </select>
+        <select onchange="vehicleFilters.sort=this.value; renderVehicles()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+          <option value="name" ${vehicleFilters.sort==='name'?'selected':''}>Sort: Brand A-Z</option>
+          <option value="price_asc" ${vehicleFilters.sort==='price_asc'?'selected':''}>Price: Low to High</option>
+          <option value="price_desc" ${vehicleFilters.sort==='price_desc'?'selected':''}>Price: High to Low</option>
+        </select>
+      </div>
+      <button onclick="openVehicleModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+        <i data-lucide="plus" class="w-4 h-4"></i> Add Vehicle
+      </button>
+    </div>
+
+    ${list.length === 0 ? `
+      <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500 text-sm">No vehicles match your filters.</div>
+    ` : `
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        ${list.map(v => `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col">
+            <div class="relative h-44 bg-navy-900 overflow-hidden">
+              <img src="${esc(v.image)}" alt="${esc(v.name)}" onerror="this.src='${vehicleFallbackSvg(v.category)}'"
+                class="w-full h-full object-cover" />
+              <div class="absolute top-3 left-3 flex gap-1.5">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-navy-900/85 text-white backdrop-blur-xs">${esc(v.category)}</span>
+                ${statusBadge(v.status)}
+              </div>
+              <div class="absolute bottom-3 right-3 px-3 py-1 rounded-xl bg-white/95 text-navy-900 font-extrabold text-sm shadow">
+                ${money(v.pricePerDay)}<span class="text-[11px] font-medium text-slate-500">/day</span>
+              </div>
+            </div>
+            <div class="p-4 flex-1 flex flex-col">
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div>
+                  <h4 class="font-bold text-slate-900 text-base">${esc(v.brand)} ${esc(v.name)}</h4>
+                  <p class="text-xs text-slate-500">${esc(v.model)} &bull; <span class="font-semibold text-slate-700">${esc(v.regNo)}</span></p>
+                </div>
+                ${statusBadge(v.maintenanceStatus)}
+              </div>
+              <div class="grid grid-cols-3 gap-2 my-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-600">
+                <div class="flex items-center gap-1"><i data-lucide="fuel" class="w-3.5 h-3.5 text-blue-600"></i> ${esc(v.fuelType)}</div>
+                <div class="flex items-center gap-1"><i data-lucide="cog" class="w-3.5 h-3.5 text-blue-600"></i> ${esc(v.transmission)}</div>
+                <div class="flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5 text-blue-600"></i> ${v.seats} Seats</div>
+                <div class="col-span-2 flex items-center gap-1"><i data-lucide="gauge" class="w-3.5 h-3.5 text-slate-400"></i> ${Number(v.odometer).toLocaleString()} km</div>
+                <div class="flex items-center gap-1 text-slate-500">+${money(v.extraKmRate)}/km</div>
+              </div>
+              <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button ${v.status==='Available' ? `onclick="openBookingModal(null, '${v.id}')"` : 'disabled'}
+                  class="flex-1 py-2 rounded-xl text-xs font-semibold transition ${v.status==='Available' ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                  ${v.status==='Available' ? 'Book Vehicle' : v.status}
+                </button>
+                <button onclick="openVehicleModal('${v.id}')" title="Edit Vehicle" class="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteVehicle('${v.id}')" title="Delete Vehicle" class="p-2 rounded-xl border border-slate-200 text-red-600 hover:bg-red-50">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `}
+  `;
+  lucide.createIcons();
+}
+
+function openVehicleModal(id = null) {
+  const v = id ? db.vehicles.find(x => x.id === id) : {};
+  openModal(id ? 'Edit Vehicle Details' : 'Add New Vehicle', `
+    <form onsubmit="saveVehicle(event, '${id || ''}')" class="space-y-4 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Brand *</label>
+          <input name="brand" required value="${esc(v.brand || '')}" placeholder="e.g., Mahindra" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-blue-600" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Vehicle Name *</label>
+          <input name="name" required value="${esc(v.name || '')}" placeholder="e.g., Scorpio-N" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-blue-600" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Model Year *</label>
+          <input name="model" required value="${esc(v.model || '2024')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-blue-600" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Registration Number *</label>
+          <input name="regNo" required value="${esc(v.regNo || '')}" placeholder="MH 12 AB 1234" class="w-full px-3 py-2 rounded-xl border border-slate-300 uppercase outline-none focus:ring-2 focus:ring-blue-600" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Category</label>
+          <select name="category" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Car','Bike','SUV','Luxury','Van'].map(c => `<option ${v.category===c?'selected':''}>${c}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Fuel Type</label>
+          <select name="fuelType" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Petrol','Diesel','Electric','Hybrid','CNG'].map(f => `<option ${v.fuelType===f?'selected':''}>${f}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Transmission</label>
+          <select name="transmission" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Manual','Automatic'].map(t => `<option ${v.transmission===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Seating Capacity</label>
+          <input type="number" min="1" max="30" name="seats" required value="${v.seats || 5}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Per-Day Rental Price (${db.settings.currencySymbol}) *</label>
+          <input type="number" min="100" name="pricePerDay" required value="${v.pricePerDay || 2000}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Daily Km Limit / Extra Km Rate</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" min="50" name="dailyKmLimit" value="${v.dailyKmLimit || 250}" placeholder="Km/day" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+            <input type="number" min="1" name="extraKmRate" value="${v.extraKmRate || 12}" placeholder="Rs/km" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Current Odometer (km)</label>
+          <input type="number" min="0" name="odometer" required value="${v.odometer || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Next Service Date</label>
+          <input type="date" name="nextServiceDate" value="${v.nextServiceDate || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Availability Status</label>
+          <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Available','Rented','Maintenance'].map(s => `<option ${v.status===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Maintenance Status</label>
+          <select name="maintenanceStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Good','Due Soon','In Service'].map(s => `<option ${v.maintenanceStatus===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1">Vehicle Image URL (or upload file below)</label>
+        <input id="veh-img-url" name="image" value="${esc(v.image || '')}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-300 mb-2" />
+        <input type="file" accept="image/*" onchange="handleVehicleImageUpload(this)" class="text-[11px] text-slate-500" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Vehicle</button>
+      </div>
+    </form>
+  `);
+}
+
+function handleVehicleImageUpload(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { document.getElementById('veh-img-url').value = reader.result; };
+  reader.readAsDataURL(file);
+}
+
+function saveVehicle(e, id) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const data = {
+    brand: fd.get('brand').trim(),
+    name: fd.get('name').trim(),
+    model: fd.get('model').trim(),
+    regNo: fd.get('regNo').trim().toUpperCase(),
+    category: fd.get('category'),
+    fuelType: fd.get('fuelType'),
+    transmission: fd.get('transmission'),
+    seats: Number(fd.get('seats')),
+    pricePerDay: Number(fd.get('pricePerDay')),
+    dailyKmLimit: Number(fd.get('dailyKmLimit')) || 250,
+    extraKmRate: Number(fd.get('extraKmRate')) || 12,
+    odometer: Number(fd.get('odometer')) || 0,
+    nextServiceDate: fd.get('nextServiceDate'),
+    status: fd.get('status'),
+    maintenanceStatus: fd.get('maintenanceStatus'),
+    image: fd.get('image').trim() || vehicleFallbackSvg(fd.get('category'))
+  };
+
+  if (id) {
+    const idx = db.vehicles.findIndex(v => v.id === id);
+    db.vehicles[idx] = { ...db.vehicles[idx], ...data };
+    logActivity('Updated Vehicle', `${data.brand} ${data.name} (${data.regNo})`);
+    showToast('Vehicle updated successfully');
+  } else {
+    db.vehicles.push({ id: uid('VEH'), lastServiceOdometer: data.odometer, ...data });
+    logActivity('Added Vehicle', `${data.brand} ${data.name} (${data.regNo})`);
+    showToast('Vehicle added to fleet');
+  }
+  saveDB();
+  closeModal();
+  renderCurrentPage();
+}
+
+function deleteVehicle(id) {
+  if (!hasPerm('delete') && currentUser.role !== 'Manager') {
+    showToast('Only Admin or Manager can delete vehicles.', 'error');
+    return;
+  }
+  const active = db.bookings.some(b => b.vehicleId === id && ['Active','Confirmed'].includes(b.status));
+  if (active) {
+    showToast('Cannot delete a vehicle with active or confirmed bookings.', 'error');
+    return;
+  }
+  if (!confirm('Delete this vehicle permanently?')) return;
+  const v = db.vehicles.find(x => x.id === id);
+  db.vehicles = db.vehicles.filter(x => x.id !== id);
+  logActivity('Deleted Vehicle', `${v?.brand} ${v?.name} (${v?.regNo})`);
+  saveDB();
+  showToast('Vehicle removed');
+  renderVehicles();
+}
+
+/* ============================================================================
+   8. MODULE 3: CUSTOMER MANAGEMENT
+============================================================================ */
+let customerSearch = '';
+let customerStatusFilter = 'All';
+
+function renderCustomers() {
+  const list = db.customers.filter(c => {
+    const q = customerSearch.toLowerCase();
+    const matchQ = !q || `${c.name} ${c.mobile} ${c.email} ${c.dlNumber}`.toLowerCase().includes(q);
+    const matchS = customerStatusFilter === 'All' || c.verificationStatus === customerStatusFilter;
+    return matchQ && matchS;
+  });
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2.5 flex-1">
+        <div class="relative min-w-[220px] flex-1 max-w-xs">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+          <input type="text" value="${esc(customerSearch)}" oninput="customerSearch=this.value; renderCustomers()"
+            placeholder="Search name, mobile, license..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-blue-600" />
+        </div>
+        <select onchange="customerStatusFilter=this.value; renderCustomers()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+          ${['All','Verified','Pending','Rejected'].map(s => `<option value="${s}" ${customerStatusFilter===s?'selected':''}>KYC: ${s}</option>`).join('')}
+        </select>
+      </div>
+      <button onclick="openCustomerModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5">
+        <i data-lucide="user-plus" class="w-4 h-4"></i> Add Customer
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="px-5 py-3.5 font-semibold">Customer</th>
+              <th class="px-5 py-3.5 font-semibold">Contact & Address</th>
+              <th class="px-5 py-3.5 font-semibold">ID Proof</th>
+              <th class="px-5 py-3.5 font-semibold">Driving License</th>
+              <th class="px-5 py-3.5 font-semibold">Rentals</th>
+              <th class="px-5 py-3.5 font-semibold">KYC Status</th>
+              <th class="px-5 py-3.5 font-semibold text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(c => {
+              const rentals = db.bookings.filter(b => b.customerId === c.id);
+              const spent = rentals.filter(b=>b.status!=='Cancelled').reduce((s,b)=>s+Number(b.totalAmount),0);
+              return `
+                <tr class="hover:bg-slate-50/80">
+                  <td class="px-5 py-3.5">
+                    <div class="font-bold text-slate-900">${esc(c.name)}</div>
+                    <div class="text-[11px] text-slate-400">${esc(c.id)}</div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-medium text-slate-800">${esc(c.mobile)}</div>
+                    <div class="text-[11px] text-slate-500">${esc(c.email || '—')} &bull; ${esc(c.address)}</div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-medium text-slate-800">${esc(c.idType)}</div>
+                    <div class="text-[11px] text-slate-500">${esc(c.idNumber)}</div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-medium text-slate-800">${esc(c.dlNumber)}</div>
+                    <div class="text-[11px] text-slate-500">Exp: ${fmtDate(c.dlExpiry)}</div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-bold text-slate-900">${rentals.length} Trips</div>
+                    <div class="text-[11px] text-slate-500">${money(spent)}</div>
+                  </td>
+                  <td class="px-5 py-3.5">${statusBadge(c.verificationStatus)}</td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
+                    <button onclick="viewCustomerHistory('${c.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-semibold text-slate-700">History</button>
+                    <button onclick="openCustomerModal('${c.id}')" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 inline-flex"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button onclick="deleteCustomer('${c.id}')" class="p-1.5 rounded-lg border border-slate-200 text-red-600 hover:bg-red-50 inline-flex"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  lucide.createIcons();
+}
+
+function openCustomerModal(id = null) {
+  const c = id ? db.customers.find(x => x.id === id) : {};
+  openModal(id ? 'Edit Customer Profile' : 'Register New Customer', `
+    <form onsubmit="saveCustomer(event, '${id || ''}')" class="space-y-4 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Full Name *</label>
+          <input name="name" required value="${esc(c.name || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Mobile / WhatsApp Number *</label>
+          <input name="mobile" required pattern="[0-9+\\-\\s]{8,15}" value="${esc(c.mobile || '')}" placeholder="98XXXXXXXX" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Email Address</label>
+          <input type="email" name="email" value="${esc(c.email || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Verification Status</label>
+          <select name="verificationStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Verified','Pending','Rejected'].map(s => `<option ${c.verificationStatus===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="font-semibold text-slate-600 block mb-1">Residential Address</label>
+          <input name="address" value="${esc(c.address || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">ID Proof Type</label>
+          <select name="idType" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Aadhaar','Passport','Voter ID','PAN Card'].map(t => `<option ${c.idType===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">ID Proof Number</label>
+          <input name="idNumber" value="${esc(c.idNumber || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Driving License No.</label>
+          <input name="dlNumber" value="${esc(c.dlNumber || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 uppercase" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">License Expiry Date</label>
+          <input type="date" name="dlExpiry" value="${c.dlExpiry || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Customer</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveCustomer(e, id) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const data = {
+    name: fd.get('name').trim(),
+    mobile: fd.get('mobile').trim(),
+    email: fd.get('email').trim(),
+    address: fd.get('address').trim() || '—',
+    idType: fd.get('idType'),
+    idNumber: fd.get('idNumber').trim() || 'Pending',
+    dlNumber: fd.get('dlNumber').trim().toUpperCase() || 'Pending',
+    dlExpiry: fd.get('dlExpiry'),
+    verificationStatus: fd.get('verificationStatus')
+  };
+  if (id) {
+    const idx = db.customers.findIndex(c => c.id === id);
+    db.customers[idx] = { ...db.customers[idx], ...data };
+    logActivity('Updated Customer', data.name);
+    showToast('Customer updated');
+  } else {
+    db.customers.push({ id: uid('CUS'), createdAt: new Date().toISOString(), ...data });
+    logActivity('Added Customer', data.name);
+    showToast('Customer registered');
+  }
+  saveDB();
+  closeModal();
+  renderCurrentPage();
+}
+
+function deleteCustomer(id) {
+  if (!hasPerm('delete') && currentUser.role !== 'Manager') {
+    showToast('Permission denied to delete customers.', 'error');
+    return;
+  }
+  if (db.bookings.some(b => b.customerId === id && ['Active','Confirmed'].includes(b.status))) {
+    showToast('Customer has active/confirmed bookings.', 'error');
+    return;
+  }
+  if (!confirm('Delete this customer record?')) return;
+  const c = db.customers.find(x => x.id === id);
+  db.customers = db.customers.filter(x => x.id !== id);
+  logActivity('Deleted Customer', c?.name || id);
+  saveDB();
+  showToast('Customer deleted');
+  renderCustomers();
+}
+
+function viewCustomerHistory(id) {
+  const c = db.customers.find(x => x.id === id);
+  if (!c) return;
+  const bookings = db.bookings.filter(b => b.customerId === id);
+  openModal(`Customer Rental History — ${c.name}`, `
+    <div class="space-y-4 text-xs">
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-3">
+        <div>
+          <div class="font-bold text-slate-900 text-sm">${esc(c.name)} ${statusBadge(c.verificationStatus)}</div>
+          <div class="text-slate-500 mt-1">${esc(c.mobile)} &bull; ${esc(c.email || '—')}</div>
+          <div class="text-slate-500">DL: ${esc(c.dlNumber)} (Exp: ${fmtDate(c.dlExpiry)})</div>
+        </div>
+        <button onclick="closeModal(); openBookingModal('${c.id}')" class="self-start px-3.5 py-2 rounded-xl bg-blue-600 text-white font-semibold">+ New Booking</button>
+      </div>
+      ${bookings.length === 0 ? '<p class="text-slate-500 text-center py-6">No rental history yet.</p>' : `
+        <table class="w-full text-left">
+          <thead class="bg-slate-50 text-slate-500 border-b">
+            <tr><th class="p-2.5">Booking</th><th class="p-2.5">Vehicle</th><th class="p-2.5">Dates</th><th class="p-2.5">Total</th><th class="p-2.5">Status</th></tr>
+          </thead>
+          <tbody class="divide-y">
+            ${bookings.map(b => {
+              const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+              return `<tr>
+                <td class="p-2.5 font-bold">${esc(b.id)}</td>
+                <td class="p-2.5">${esc(v.brand)} ${esc(v.name)}</td>
+                <td class="p-2.5">${fmtDate(b.pickupDate)} → ${fmtDate(b.returnDate)}</td>
+                <td class="p-2.5 font-bold">${money(b.totalAmount)}</td>
+                <td class="p-2.5">${statusBadge(b.status)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `}
+    </div>
+  `, 'max-w-3xl');
+}
+
+/* ============================================================================
+   9. MODULE 4: BOOKING MANAGEMENT & CALENDAR + WHATSAPP DISPATCH
+============================================================================ */
+let bookingFilters = { search: '', status: 'All' };
+
+function renderBookings() {
+  const list = [...db.bookings]
+    .sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .filter(b => {
+      const c = db.customers.find(x => x.id === b.customerId) || {};
+      const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+      const q = bookingFilters.search.toLowerCase();
+      const matchQ = !q || `${b.id} ${c.name} ${c.mobile} ${v.name} ${v.regNo}`.toLowerCase().includes(q);
+      const matchS = bookingFilters.status === 'All' || b.status === bookingFilters.status;
+      return matchQ && matchS;
+    });
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+          <button onclick="bookingViewMode='list'; renderBookings()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${bookingViewMode==='list'?'bg-white text-slate-900 shadow-xs':'text-slate-500'}">List View</button>
+          <button onclick="bookingViewMode='calendar'; renderBookings()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${bookingViewMode==='calendar'?'bg-white text-slate-900 shadow-xs':'text-slate-500'}">Booking Calendar</button>
+        </div>
+        ${bookingViewMode === 'list' ? `
+          <input type="text" value="${esc(bookingFilters.search)}" oninput="bookingFilters.search=this.value; renderBookings()"
+            placeholder="Search booking, customer, phone..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-52 outline-none focus:ring-2 focus:ring-blue-600" />
+          <select onchange="bookingFilters.status=this.value; renderBookings()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+            ${['All','Pending','Confirmed','Active','Completed','Cancelled'].map(s => `<option value="${s}" ${bookingFilters.status===s?'selected':''}>Status: ${s}</option>`).join('')}
+          </select>
+        ` : ''}
+      </div>
+      <button onclick="openBookingModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5">
+        <i data-lucide="plus" class="w-4 h-4"></i> Create Booking
+      </button>
+    </div>
+
+    ${bookingViewMode === 'calendar' ? renderBookingCalendarHTML() : `
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3.5 font-semibold">Booking ID</th>
+                <th class="px-4 py-3.5 font-semibold">Customer</th>
+                <th class="px-4 py-3.5 font-semibold">Vehicle</th>
+                <th class="px-4 py-3.5 font-semibold">Schedule</th>
+                <th class="px-4 py-3.5 font-semibold">Billing & Balance</th>
+                <th class="px-4 py-3.5 font-semibold">Status</th>
+                <th class="px-4 py-3.5 font-semibold text-right">Workflow & Invoice</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${list.map(b => {
+                const c = db.customers.find(x => x.id === b.customerId) || {};
+                const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+                const fin = getBookingFinancials(b);
+                const waUrl = buildWhatsAppBookingUrl(b, c, v);
+                return `
+                  <tr class="hover:bg-slate-50/80">
+                    <td class="px-4 py-3.5 font-bold text-navy-900">${esc(b.id)}</td>
+                    <td class="px-4 py-3.5">
+                      <div class="font-semibold text-slate-900">${esc(c.name || '—')}</div>
+                      <div class="text-[11px] text-slate-500">${esc(c.mobile || '')}</div>
+                    </td>
+                    <td class="px-4 py-3.5">
+                      <div class="font-semibold text-slate-800">${esc(v.brand || '')} ${esc(v.name || '')}</div>
+                      <div class="text-[11px] text-slate-500">${esc(v.regNo || '')}</div>
+                    </td>
+                    <td class="px-4 py-3.5 text-slate-600">
+                      <div>${fmtDateTime(b.pickupDate)}</div>
+                      <div class="text-[11px] text-slate-400">to ${fmtDateTime(b.returnDate)} (${b.days}d)</div>
+                    </td>
+                    <td class="px-4 py-3.5">
+                      <div class="font-bold text-slate-900">${money(b.totalAmount)}</div>
+                      <div class="text-[11px] ${fin.balanceDue>0?'text-amber-600 font-semibold':'text-emerald-600'}">
+                        Paid: ${money(fin.netPaid)} ${fin.balanceDue>0 ? `• Due: ${money(fin.balanceDue)}` : ''}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5">${statusBadge(b.status)}</td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1">
+                      ${b.status==='Pending' ? `<button onclick="changeBookingStatus('${b.id}','Confirmed')" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100">Confirm</button>` : ''}
+                      ${b.status==='Confirmed' ? `<button onclick="changeBookingStatus('${b.id}','Active')" class="px-2 py-1 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700">Dispatch</button>` : ''}
+                      ${b.status==='Active' ? `<button onclick="openReturnModal('${b.id}')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Return</button>` : ''}
+                      ${['Pending','Confirmed'].includes(b.status) ? `<button onclick="changeBookingStatus('${b.id}','Cancelled')" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-semibold hover:bg-red-100">Cancel</button>` : ''}
+                      <a href="${waUrl}" target="_blank" onclick="logNotification('WhatsApp','${esc(c.name)} (${esc(c.mobile)})','Sent WhatsApp update for ${b.id}')"
+                        class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100 inline-flex items-center gap-1" title="Send via WhatsApp">WhatsApp</a>
+                      <button onclick="openPaymentModal('${b.id}')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200">Pay</button>
+                      <button onclick="viewBookingInvoice('${b.id}')" class="px-2 py-1 rounded-lg bg-navy-900 text-white font-semibold hover:bg-navy-800">Invoice</button>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `}
+  `;
+  lucide.createIcons();
+}
+
+function renderBookingCalendarHTML() {
+  const year = calendarDate.getFullYear();
+  const month = calendarDate.getMonth();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const monthName = calendarDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+  let cells = '';
+  for (let i = 0; i < firstDay; i++) {
+    cells += `<div class="min-h-[100px] bg-slate-50/70 border-b border-r border-slate-200 p-2"></div>`;
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dayStart = new Date(year, month, day, 0, 0, 0);
+    const dayEnd = new Date(year, month, day, 23, 59, 59);
+    const dayBookings = db.bookings.filter(b => {
+      if (b.status === 'Cancelled') return false;
+      const p = new Date(b.pickupDate);
+      const r = new Date(b.returnDate);
+      return p <= dayEnd && r >= dayStart;
+    });
+    const isToday = new Date().toDateString() === dayStart.toDateString();
+
+    cells += `
+      <div class="min-h-[105px] bg-white border-b border-r border-slate-200 p-1.5 flex flex-col gap-1">
+        <div class="text-[11px] font-bold ${isToday ? 'w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center' : 'text-slate-600 px-1'}">${day}</div>
+        <div class="space-y-1 overflow-y-auto max-h-20">
+          ${dayBookings.map(b => {
+            const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+            const col = b.status === 'Active' ? 'bg-blue-600 text-white' : b.status === 'Confirmed' ? 'bg-indigo-100 text-indigo-800' : b.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
+            return `<button onclick="viewBookingInvoice('${b.id}')" class="w-full text-left px-1.5 py-0.5 rounded text-[10px] font-semibold truncate ${col}">${esc(v.name || b.id)}</button>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }
+
+  return `
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">${monthName}</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="calendarDate.setMonth(calendarDate.getMonth()-1); renderBookings()" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">← Prev</button>
+          <button onclick="calendarDate=new Date(); renderBookings()" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">Today</button>
+          <button onclick="calendarDate.setMonth(calendarDate.getMonth()+1); renderBookings()" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">Next →</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 text-center py-2">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+      <div class="grid grid-cols-7 border-l border-slate-200">${cells}</div>
+    </div>`;
+}
+
+function openBookingModal(presetCustomerId = null, presetVehicleId = null) {
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 2);
+
+  const availVehicles = db.vehicles.filter(v => v.status !== 'Maintenance');
+  openModal('Create New Vehicle Booking', `
+    <form onsubmit="saveBooking(event)" class="space-y-4 text-xs">
+      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="font-semibold text-slate-600 block mb-1">Customer *</label>
+            <select id="bk-customer" name="customerId" onchange="onBookingCustomerChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+              <option value="__new__" ${!presetCustomerId ? 'selected' : ''}>+ New / Walk-in Customer (Enter below)</option>
+              ${db.customers.map(c => `<option value="${c.id}" ${presetCustomerId===c.id?'selected':''}>${esc(c.name)} (${esc(c.mobile)})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="font-semibold text-slate-600 block mb-1">WhatsApp / Mobile Number *</label>
+            <input id="bk-phone" name="whatsappPhone" required pattern="[0-9+\\-\\s]{8,15}" placeholder="e.g., 9823011200"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-600 outline-none" />
+          </div>
+        </div>
+        <div id="bk-walkin-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="font-semibold text-slate-600 block mb-1">Customer Full Name *</label>
+            <input id="bk-walkin-name" name="walkinName" placeholder="e.g., Rahul Verma" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          </div>
+          <div>
+            <label class="font-semibold text-slate-600 block mb-1">Driving License No. (Optional)</label>
+            <input id="bk-walkin-dl" name="walkinDL" placeholder="e.g., MH1220200012345" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white uppercase" />
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="sm:col-span-2">
+          <label class="font-semibold text-slate-600 block mb-1">Select Vehicle *</label>
+          <select id="bk-vehicle" name="vehicleId" required onchange="recalcBookingPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="">-- Choose Vehicle --</option>
+            ${availVehicles.map(v => `<option value="${v.id}" ${presetVehicleId===v.id?'selected':''}>${esc(v.brand)} ${esc(v.name)} (${esc(v.regNo)}) — ${money(v.pricePerDay)}/day [${v.status}]</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Pickup Date & Time *</label>
+          <input id="bk-pickup" type="datetime-local" name="pickupDate" required value="${toInputDateTime(now)}" onchange="recalcBookingPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Return Date & Time *</label>
+          <input id="bk-return" type="datetime-local" name="returnDate" required value="${toInputDateTime(tomorrow)}" onchange="recalcBookingPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Discount (${db.settings.currencySymbol})</label>
+          <input id="bk-discount" type="number" min="0" name="discount" value="0" oninput="recalcBookingPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">GST / Tax (%)</label>
+          <input id="bk-tax" type="number" min="0" max="28" name="taxPercent" value="${db.settings.gstRate}" oninput="recalcBookingPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Security Deposit (${db.settings.currencySymbol})</label>
+          <input type="number" min="0" name="securityDeposit" value="5000" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Advance Payment Now (${db.settings.currencySymbol})</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" min="0" name="advanceAmount" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+            <select name="advanceMode" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white">
+              <option>UPI</option><option>Cash</option><option>Card</option><option>Online</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="bk-calc-summary" class="p-4 rounded-xl bg-navy-900 text-white flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] text-slate-400">Auto-Calculated Duration & Charges</div>
+          <div id="bk-duration-text" class="text-sm font-bold mt-0.5">Select vehicle and dates</div>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-400">Estimated Total Rental</div>
+          <div id="bk-total-text" class="text-xl font-extrabold text-blue-400">${money(0)}</div>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Booking Notes</label>
+          <input name="notes" placeholder="Pickup instructions, trip destination..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="flex flex-wrap gap-4 pt-1">
+          <label class="inline-flex items-center gap-2 font-medium text-slate-700">
+            <input id="bk-auto-confirm" type="checkbox" name="autoConfirm" ${db.settings.autoConfirmBookings ? 'checked' : ''} class="rounded text-blue-600" />
+            Auto-confirm booking
+          </label>
+          <label class="inline-flex items-center gap-2 font-semibold text-emerald-700">
+            <input id="bk-send-wa" type="checkbox" name="sendWhatsApp" checked class="rounded text-emerald-600" />
+            Send confirmation to customer on WhatsApp
+          </label>
+        </div>
+      </div>
+
+      <div id="bk-overlap-warn" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-xl"></div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Confirm Booking</button>
+      </div>
+    </form>
+  `);
+  onBookingCustomerChange();
+  recalcBookingPreview();
+}
+
+function onBookingCustomerChange() {
+  const sel = document.getElementById('bk-customer');
+  const walkinBox = document.getElementById('bk-walkin-fields');
+  const walkinName = document.getElementById('bk-walkin-name');
+  const phoneInput = document.getElementById('bk-phone');
+  if (!sel || !walkinBox || !phoneInput) return;
+
+  if (sel.value === '__new__') {
+    walkinBox.classList.remove('hidden');
+    walkinName.required = true;
+    phoneInput.value = '';
+  } else {
+    walkinBox.classList.add('hidden');
+    walkinName.required = false;
+    const c = db.customers.find(x => x.id === sel.value);
+    phoneInput.value = c?.mobile || '';
+  }
+}
+
+function recalcBookingPreview() {
+  const vId = document.getElementById('bk-vehicle')?.value;
+  const pStr = document.getElementById('bk-pickup')?.value;
+  const rStr = document.getElementById('bk-return')?.value;
+  const disc = Number(document.getElementById('bk-discount')?.value || 0);
+  const taxP = Number(document.getElementById('bk-tax')?.value || 0);
+  const warnEl = document.getElementById('bk-overlap-warn');
+  if (!warnEl) return;
+  warnEl.classList.add('hidden');
+
+  const v = db.vehicles.find(x => x.id === vId);
+  if (!pStr || !rStr) return;
+  const p = new Date(pStr);
+  const r = new Date(rStr);
+  const diffHours = (r - p) / 3600000;
+
+  if (diffHours <= 0) {
+    document.getElementById('bk-duration-text').textContent = 'Return must be after Pickup';
+    document.getElementById('bk-total-text').textContent = money(0);
+    return;
+  }
+  const days = Math.max(1, Math.ceil(diffHours / 24));
+  if (!v) {
+    document.getElementById('bk-duration-text').textContent = `${days} Day(s) (${Math.round(diffHours)} hrs) — Pick a vehicle`;
+    return;
+  }
+
+  const overlap = db.bookings.find(b =>
+    b.vehicleId === vId && ['Confirmed','Active'].includes(b.status) &&
+    new Date(b.pickupDate) < r && new Date(b.returnDate) > p
+  );
+  if (overlap) {
+    warnEl.textContent = `Schedule conflict: ${v.name} is already booked (${overlap.id}) from ${fmtDateTime(overlap.pickupDate)} to ${fmtDateTime(overlap.returnDate)}.`;
+    warnEl.classList.remove('hidden');
+  }
+
+  const base = days * v.pricePerDay;
+  const taxable = Math.max(0, base - disc);
+  const tax = Math.round(taxable * (taxP / 100));
+  const total = taxable + tax;
+
+  document.getElementById('bk-duration-text').textContent = `${days} Day(s) × ${money(v.pricePerDay)} + ${taxP}% tax - ${money(disc)} disc`;
+  document.getElementById('bk-total-text').textContent = money(total);
+}
+
+function saveBooking(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  let customerId = fd.get('customerId');
+  const whatsappPhone = fd.get('whatsappPhone').trim();
+  const vehicleId = fd.get('vehicleId');
+  const pickupDate = fd.get('pickupDate');
+  const returnDate = fd.get('returnDate');
+  const p = new Date(pickupDate);
+  const r = new Date(returnDate);
+  const diffHours = (r - p) / 3600000;
+
+  if (diffHours <= 0) {
+    showToast('Return date/time must be after pickup.', 'error');
+    return;
+  }
+  const v = db.vehicles.find(x => x.id === vehicleId);
+  if (!v) return;
+
+  const overlap = db.bookings.find(b =>
+    b.vehicleId === vehicleId && ['Confirmed','Active'].includes(b.status) &&
+    new Date(b.pickupDate) < r && new Date(b.returnDate) > p
+  );
+  if (overlap) {
+    showToast(`Vehicle already booked in this window (${overlap.id}).`, 'error');
+    return;
+  }
+
+  let c = null;
+  if (customerId === '__new__') {
+    const walkinName = fd.get('walkinName').trim();
+    if (!walkinName) {
+      showToast('Please enter the customer name.', 'error');
+      return;
+    }
+    c = {
+      id: uid('CUS'),
+      name: walkinName,
+      mobile: whatsappPhone,
+      email: '',
+      address: 'Walk-in Customer',
+      idType: 'Aadhaar',
+      idNumber: 'Pending',
+      dlNumber: fd.get('walkinDL').trim().toUpperCase() || 'Pending',
+      dlExpiry: '',
+      verificationStatus: 'Pending',
+      createdAt: new Date().toISOString()
+    };
+    db.customers.push(c);
+    customerId = c.id;
+    logActivity('Registered Walk-in Customer', `${c.name} (${c.mobile})`);
+  } else {
+    c = db.customers.find(x => x.id === customerId);
+    if (c && whatsappPhone && c.mobile !== whatsappPhone) {
+      c.mobile = whatsappPhone;
+    }
+  }
+  if (!c) return;
+
+  const days = Math.max(1, Math.ceil(diffHours / 24));
+  const discount = Number(fd.get('discount')) || 0;
+  const taxPercent = Number(fd.get('taxPercent')) || 0;
+  const baseAmount = days * v.pricePerDay;
+  const taxable = Math.max(0, baseAmount - discount);
+  const taxAmount = Math.round(taxable * (taxPercent / 100));
+  const totalAmount = taxable + taxAmount;
+  const securityDeposit = Number(fd.get('securityDeposit')) || 0;
+  const advanceAmount = Number(fd.get('advanceAmount')) || 0;
+  const autoConfirm = fd.get('autoConfirm') === 'on';
+  const sendWhatsApp = fd.get('sendWhatsApp') === 'on';
+
+  const status = autoConfirm ? 'Confirmed' : 'Pending';
+
+  const newBooking = {
+    id: uid('BKG'),
+    customerId,
+    vehicleId,
+    pickupDate,
+    returnDate,
+    days,
+    ratePerDay: v.pricePerDay,
+    baseAmount,
+    discount,
+    taxPercent,
+    taxAmount,
+    extraCharges: 0,
+    totalAmount,
+    securityDeposit,
+    status,
+    notes: fd.get('notes').trim(),
+    createdAt: new Date().toISOString()
+  };
+
+  db.bookings.push(newBooking);
+
+  if (advanceAmount > 0) {
+    db.payments.push({
+      id: uid('PAY'),
+      bookingId: newBooking.id,
+      customerId,
+      type: 'Advance',
+      mode: fd.get('advanceMode'),
+      amount: advanceAmount,
+      date: new Date().toISOString(),
+      reference: 'ADV-' + Math.floor(1000 + Math.random()*9000),
+      notes: 'Advance at booking creation'
+    });
+  }
+
+  logActivity('Created Booking', `${newBooking.id} for ${c.name} (${v.brand} ${v.name})`);
+
+  if (sendWhatsApp && whatsappPhone) {
+    const waUrl = buildWhatsAppBookingUrl(newBooking, c, v);
+    logNotification('WhatsApp', `${c.name} (${whatsappPhone})`, `Booking ${newBooking.id} ${status} for ${v.brand} ${v.name}. Total: ${money(totalAmount)}.`);
+    window.open(waUrl, '_blank', 'noopener');
+  } else if (autoConfirm) {
+    logNotification('System Alert', `${c.name} (${c.mobile})`, `Booking ${newBooking.id} Confirmed for ${v.brand} ${v.name}. Total: ${money(totalAmount)}.`);
+  }
+
+  saveDB();
+  closeModal();
+  showToast(`Booking ${newBooking.id} created (${status})`);
+  renderCurrentPage();
+  viewBookingInvoice(newBooking.id);
+}
+
+function changeBookingStatus(id, newStatus) {
+  const b = db.bookings.find(x => x.id === id);
+  if (!b) return;
+  const v = db.vehicles.find(x => x.id === b.vehicleId);
+  const c = db.customers.find(x => x.id === b.customerId);
+
+  if (newStatus === 'Active') {
+    if (v && v.status === 'Maintenance') {
+      showToast('Vehicle is currently in maintenance!', 'error');
+      return;
+    }
+    if (v) v.status = 'Rented';
+  }
+  if (newStatus === 'Cancelled' && v && v.status === 'Rented') {
+    v.status = 'Available';
+  }
+
+  b.status = newStatus;
+  logActivity('Booking Status Changed', `${b.id} → ${newStatus}`);
+  if (newStatus === 'Confirmed' && c) {
+    logNotification('WhatsApp', `${c.name} (${c.mobile})`, `Booking ${b.id} confirmed for ${v?.brand} ${v?.name}.`);
+  }
+  saveDB();
+  showToast(`Booking ${b.id} marked ${newStatus}`);
+  renderCurrentPage();
+}
+
+function viewBookingInvoice(id) {
+  const b = db.bookings.find(x => x.id === id);
+  if (!b) return;
+  const c = db.customers.find(x => x.id === b.customerId) || {};
+  const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+  const fin = getBookingFinancials(b);
+  const ret = db.returns.find(r => r.bookingId === b.id);
+
+  const waUrl = buildWhatsAppBookingUrl(b, c, v);
+  const mailBody = encodeURIComponent(
+    `Hello ${c.name},\nBooking ID: ${b.id}\nVehicle: ${v.brand} ${v.name} (${v.regNo})\n` +
+    `Pickup: ${fmtDateTime(b.pickupDate)}\nReturn: ${fmtDateTime(b.returnDate)}\n` +
+    `Total Bill: ${money(b.totalAmount)}\nPaid: ${money(fin.netPaid)}\nBalance Due: ${money(fin.balanceDue)}\nStatus: ${b.status}`
+  );
+  const mailUrl = `mailto:${c.email || ''}?subject=${encodeURIComponent(`Invoice ${b.id} - ${db.settings.companyName}`)}&body=${mailBody}`;
+
+  openModal(`Booking Invoice — ${b.id}`, `
+    <div id="printable-invoice" class="space-y-5 text-xs text-slate-800">
+      <div class="flex flex-wrap justify-between gap-4 border-b border-slate-200 pb-4">
+        <div>
+          <div class="text-lg font-extrabold text-navy-900">${esc(db.settings.companyName)}</div>
+          <div class="text-slate-500">${esc(db.settings.companyAddress)}</div>
+          <div class="text-slate-500">Phone: ${esc(db.settings.companyPhone)} &bull; GSTIN: ${esc(db.settings.gstNumber)}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Tax Invoice / Summary</div>
+          <div class="text-base font-extrabold text-blue-600">${esc(b.id)}</div>
+          <div class="text-slate-500">Issued: ${fmtDate(b.createdAt)}</div>
+          <div class="mt-1">${statusBadge(b.status)}</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <div>
+          <div class="text-[11px] font-bold uppercase text-slate-400 mb-1">Billed To</div>
+          <div class="font-bold text-slate-900 text-sm">${esc(c.name)}</div>
+          <div>${esc(c.mobile)} ${c.email ? `&bull; ${esc(c.email)}` : ''}</div>
+          <div>DL: ${esc(c.dlNumber || 'Pending')}</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase text-slate-400 mb-1">Vehicle & Schedule</div>
+          <div class="font-bold text-slate-900 text-sm">${esc(v.brand)} ${esc(v.name)} (${esc(v.regNo)})</div>
+          <div>Pickup: ${fmtDateTime(b.pickupDate)}</div>
+          <div>Return: ${fmtDateTime(b.returnDate)} (${b.days} Days)</div>
+        </div>
+      </div>
+
+      <table class="w-full border border-slate-200 rounded-xl overflow-hidden">
+        <thead class="bg-navy-900 text-white">
+          <tr><th class="p-2.5 text-left">Description</th><th class="p-2.5 text-right">Amount</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          <tr><td class="p-2.5">Vehicle Rental (${b.days} days × ${money(b.ratePerDay)}/day)</td><td class="p-2.5 text-right font-semibold">${money(b.baseAmount)}</td></tr>
+          ${b.discount > 0 ? `<tr><td class="p-2.5 text-emerald-700">Discount Applied</td><td class="p-2.5 text-right text-emerald-700">-${money(b.discount)}</td></tr>` : ''}
+          <tr><td class="p-2.5">GST / Taxes (${b.taxPercent}%)</td><td class="p-2.5 text-right">${money(b.taxAmount)}</td></tr>
+          ${b.extraCharges > 0 ? `<tr><td class="p-2.5 text-amber-700">Return Extra Charges (Late / Extra Km / Damage / Fuel)</td><td class="p-2.5 text-right text-amber-700 font-semibold">${money(b.extraCharges)}</td></tr>` : ''}
+          <tr class="bg-slate-50 font-bold text-sm"><td class="p-3">Total Rental Invoice</td><td class="p-3 text-right">${money(b.totalAmount)}</td></tr>
+          <tr><td class="p-2.5 text-emerald-700">Payments Received</td><td class="p-2.5 text-right text-emerald-700 font-semibold">${money(fin.netPaid)}</td></tr>
+          <tr><td class="p-2.5">Security Deposit Held</td><td class="p-2.5 text-right">${money(fin.depositHeld)}</td></tr>
+          <tr class="bg-blue-50 font-extrabold text-sm text-blue-900"><td class="p-3">Remaining Balance Due</td><td class="p-3 text-right">${money(fin.balanceDue)}</td></tr>
+        </tbody>
+      </table>
+
+      ${ret ? `
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+          <strong>Return Inspection Completed:</strong> Driven ${ret.kmDriven} km (${ret.startKm} → ${ret.returnKm}) &bull; Fuel: ${ret.fuelLevel} &bull; Notes: ${esc(ret.notes)}
+        </div>` : ''}
+    </div>
+
+    <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-4 mt-4 border-t border-slate-200">
+      <div class="flex flex-wrap gap-2">
+        <a href="${waUrl}" target="_blank" rel="noopener" onclick="logNotification('WhatsApp','${esc(c.name)} (${esc(c.mobile)})','Sent invoice ${b.id}')"
+          class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+          <i data-lucide="message-circle" class="w-4 h-4"></i> Send on WhatsApp
+        </a>
+        <a href="${mailUrl}" onclick="logNotification('Email','${esc(c.email)}','Emailed invoice ${b.id}')"
+          class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5">
+          <i data-lucide="mail" class="w-4 h-4"></i> Email
+        </a>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="window.print()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50">
+          <i data-lucide="printer" class="w-4 h-4"></i> Print
+        </button>
+        <button onclick="downloadInvoicePDF('${b.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i> Download PDF
+        </button>
+      </div>
+    </div>
+  `, 'max-w-3xl');
+}
+
+function downloadInvoicePDF(bookingId) {
+  const b = db.bookings.find(x => x.id === bookingId);
+  if (!b || !window.jspdf) return;
+  const c = db.customers.find(x => x.id === b.customerId) || {};
+  const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+  const fin = getBookingFinancials(b);
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, 210, 34, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.text(db.settings.companyName, 14, 15);
+  doc.setFontSize(9);
+  doc.text(`${db.settings.companyAddress} | GSTIN: ${db.settings.gstNumber}`, 14, 23);
+  doc.setFontSize(12);
+  doc.text(`INVOICE: ${b.id}`, 196, 15, { align: 'right' });
+  doc.setFontSize(9);
+  doc.text(`Date: ${fmtDate(b.createdAt)} | Status: ${b.status}`, 196, 23, { align: 'right' });
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(10);
+  doc.text(`Customer: ${c.name || ''} (${c.mobile || ''})`, 14, 44);
+  doc.text(`DL No: ${c.dlNumber || ''}`, 14, 50);
+  doc.text(`Vehicle: ${v.brand || ''} ${v.name || ''} (${v.regNo || ''})`, 14, 58);
+  doc.text(`Rental Window: ${fmtDateTime(b.pickupDate)} to ${fmtDateTime(b.returnDate)} (${b.days} days)`, 14, 64);
+
+  const rows = [
+    [`Vehicle Rental (${b.days} days @ ${pdfMoney(b.ratePerDay)}/day)`, pdfMoney(b.baseAmount)],
+    ['Discount', `- ${pdfMoney(b.discount)}`],
+    [`GST / Tax (${b.taxPercent}%)`, pdfMoney(b.taxAmount)],
+    ['Extra Charges (Late / Extra Km / Damage)', pdfMoney(b.extraCharges)],
+    ['Total Rental Amount', pdfMoney(b.totalAmount)],
+    ['Total Paid', pdfMoney(fin.netPaid)],
+    ['Security Deposit Held', pdfMoney(fin.depositHeld)],
+    ['Remaining Balance Due', pdfMoney(fin.balanceDue)]
+  ];
+
+  doc.autoTable({
+    startY: 72,
+    head: [['Description', 'Amount']],
+    body: rows,
+    theme: 'grid',
+    headStyles: { fillColor: [37, 99, 235] },
+    columnStyles: { 1: { halign: 'right' } }
+  });
+
+  doc.save(`Invoice_${b.id}.pdf`);
+  showToast(`Downloaded Invoice_${b.id}.pdf`);
+}
+
+/* ============================================================================
+   10. MODULE 5: PAYMENT & REFUND MANAGEMENT
+============================================================================ */
+let paymentModeFilter = 'All';
+
+function renderPayments() {
+  const list = [...db.payments]
+    .sort((a,b) => new Date(b.date) - new Date(a.date))
+    .filter(p => paymentModeFilter === 'All' || p.mode === paymentModeFilter);
+
+  const totalCollected = db.payments
+    .filter(p => ['Advance','Rental Payment','Final Settlement'].includes(p.type))
+    .reduce((s,p) => s + Number(p.amount), 0);
+  const totalRefunded = db.payments
+    .filter(p => ['Deposit Refund','Cancellation Refund'].includes(p.type))
+    .reduce((s,p) => s + Number(p.amount), 0);
+  const depositsHeld = db.payments.filter(p=>p.type==='Security Deposit').reduce((s,p)=>s+Number(p.amount),0)
+    - db.payments.filter(p=>p.type==='Deposit Refund').reduce((s,p)=>s+Number(p.amount),0);
+  const totalPending = db.bookings.filter(b=>b.status!=='Cancelled').reduce((s,b)=>s+getBookingFinancials(b).balanceDue,0);
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500 font-semibold">Rental Collected</div><div class="text-xl font-extrabold text-emerald-700 mt-1">${money(totalCollected)}</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500 font-semibold">Pending Balance Dues</div><div class="text-xl font-extrabold text-amber-600 mt-1">${money(totalPending)}</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500 font-semibold">Security Deposits Held</div><div class="text-xl font-extrabold text-blue-600 mt-1">${money(Math.max(0, depositsHeld))}</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500 font-semibold">Total Refunds Issued</div><div class="text-xl font-extrabold text-slate-800 mt-1">${money(totalRefunded)}</div></div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <select onchange="paymentModeFilter=this.value; renderPayments()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+          ${['All','Cash','UPI','Card','Online'].map(m => `<option value="${m}" ${paymentModeFilter===m?'selected':''}>Mode: ${m}</option>`).join('')}
+        </select>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="openPaymentModal(null, 'Deposit Refund')" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold">Issue Refund</button>
+        <button onclick="openPaymentModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Record Payment
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="px-5 py-3.5 font-semibold">Receipt ID</th>
+              <th class="px-5 py-3.5 font-semibold">Date</th>
+              <th class="px-5 py-3.5 font-semibold">Booking & Customer</th>
+              <th class="px-5 py-3.5 font-semibold">Payment Type</th>
+              <th class="px-5 py-3.5 font-semibold">Mode / Ref</th>
+              <th class="px-5 py-3.5 font-semibold">Amount</th>
+              <th class="px-5 py-3.5 font-semibold text-right">Receipt</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(p => {
+              const c = db.customers.find(x => x.id === p.customerId) || {};
+              const isRefund = p.type.includes('Refund');
+              return `
+                <tr class="hover:bg-slate-50/80">
+                  <td class="px-5 py-3.5 font-bold text-navy-900">${esc(p.id)}</td>
+                  <td class="px-5 py-3.5 text-slate-600">${fmtDateTime(p.date)}</td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-semibold text-slate-900">${esc(p.bookingId)}</div>
+                    <div class="text-[11px] text-slate-500">${esc(c.name || '')}</div>
+                  </td>
+                  <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isRefund ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}">${esc(p.type)}</span></td>
+                  <td class="px-5 py-3.5">
+                    <div class="font-semibold text-slate-800">${esc(p.mode)}</div>
+                    <div class="text-[11px] text-slate-400">${esc(p.reference || '—')}</div>
+                  </td>
+                  <td class="px-5 py-3.5 font-extrabold ${isRefund ? 'text-red-600' : 'text-emerald-700'}">${isRefund ? '-' : '+'}${money(p.amount)}</td>
+                  <td class="px-5 py-3.5 text-right">
+                    <button onclick="downloadReceiptPDF('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-semibold text-slate-700 inline-flex items-center gap-1">
+                      <i data-lucide="download" class="w-3.5 h-3.5"></i> Receipt PDF
+                    </button>
+                  </td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  lucide.createIcons();
+}
+
+function openPaymentModal(presetBookingId = null, defaultType = 'Rental Payment') {
+  openModal('Record Payment / Refund', `
+    <form onsubmit="savePayment(event)" class="space-y-4 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="sm:col-span-2">
+          <label class="font-semibold text-slate-600 block mb-1">Booking *</label>
+          <select id="pay-booking" name="bookingId" required onchange="updatePaymentHint()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="">-- Select Booking --</option>
+            ${db.bookings.map(b => {
+              const c = db.customers.find(x=>x.id===b.customerId) || {};
+              const fin = getBookingFinancials(b);
+              return `<option value="${b.id}" ${presetBookingId===b.id?'selected':''}>${b.id} — ${esc(c.name)} | Due: ${money(fin.balanceDue)} | Deposit Held: ${money(fin.depositHeld)}</option>`;
+            }).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Transaction Type</label>
+          <select name="type" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Advance','Rental Payment','Security Deposit','Final Settlement','Deposit Refund','Cancellation Refund'].map(t => `<option ${defaultType===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Payment Mode</label>
+          <select name="mode" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option>UPI</option><option>Cash</option><option>Card</option><option>Online</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Amount (${db.settings.currencySymbol}) *</label>
+          <input id="pay-amount" type="number" min="1" required name="amount" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Transaction Reference / UTR</label>
+          <input name="reference" placeholder="UPI ref / Receipt #" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="font-semibold text-slate-600 block mb-1">Notes</label>
+          <input name="notes" placeholder="Optional remarks..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Transaction</button>
+      </div>
+    </form>
+  `);
+  updatePaymentHint();
+}
+
+function updatePaymentHint() {
+  const bId = document.getElementById('pay-booking')?.value;
+  const b = db.bookings.find(x => x.id === bId);
+  if (b) {
+    const fin = getBookingFinancials(b);
+    const amtInput = document.getElementById('pay-amount');
+    if (amtInput && !amtInput.value) amtInput.value = fin.balanceDue > 0 ? fin.balanceDue : b.securityDeposit;
+  }
+}
+
+function savePayment(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const bookingId = fd.get('bookingId');
+  const b = db.bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  const amount = Number(fd.get('amount'));
+  const type = fd.get('type');
+  const mode = fd.get('mode');
+
+  const p = {
+    id: uid('PAY'),
+    bookingId,
+    customerId: b.customerId,
+    type,
+    mode,
+    amount,
+    date: new Date().toISOString(),
+    reference: fd.get('reference').trim() || `${mode.toUpperCase()}-${Math.floor(1000+Math.random()*9000)}`,
+    notes: fd.get('notes').trim()
+  };
+  db.payments.push(p);
+  logActivity('Recorded Payment', `${p.id}: ${type} ${money(amount)} via ${mode} for ${bookingId}`);
+  saveDB();
+  closeModal();
+  showToast(`Transaction ${p.id} recorded`);
+  renderCurrentPage();
+}
+
+function downloadReceiptPDF(paymentId) {
+  const p = db.payments.find(x => x.id === paymentId);
+  if (!p || !window.jspdf) return;
+  const c = db.customers.find(x => x.id === p.customerId) || {};
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, 210, 30, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(15);
+  doc.text(`${db.settings.companyName} — PAYMENT RECEIPT`, 14, 18);
+
+  doc.setTextColor(15, 23, 42);
+  doc.autoTable({
+    startY: 42,
+    head: [['Receipt Field', 'Details']],
+    body: [
+      ['Receipt Number', p.id],
+      ['Date & Time', fmtDateTime(p.date)],
+      ['Booking ID', p.bookingId],
+      ['Customer', `${c.name || ''} (${c.mobile || ''})`],
+      ['Transaction Type', p.type],
+      ['Payment Mode', p.mode],
+      ['Reference No.', p.reference || '-'],
+      ['Amount', pdfMoney(p.amount)],
+      ['Notes', p.notes || '-']
+    ],
+    theme: 'striped',
+    headStyles: { fillColor: [37, 99, 235] }
+  });
+  doc.save(`Receipt_${p.id}.pdf`);
+  showToast(`Downloaded Receipt_${p.id}.pdf`);
+}
+
+/* ============================================================================
+   11. MODULE 6: VEHICLE RETURN MANAGEMENT
+============================================================================ */
+function renderReturns() {
+  const activeRentals = db.bookings.filter(b => b.status === 'Active');
+  const completedReturns = [...db.returns].sort((a,b) => new Date(b.actualReturnDate) - new Date(a.actualReturnDate));
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="mb-6">
+      <h3 class="text-sm font-bold text-slate-900 mb-3">Active Vehicles Out on Rent (${activeRentals.length})</h3>
+      ${activeRentals.length === 0 ? `
+        <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">All dispatched vehicles have been returned.</div>
+      ` : `
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          ${activeRentals.map(b => {
+            const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+            const c = db.customers.find(x => x.id === b.customerId) || {};
+            const overdue = new Date(b.returnDate) < new Date();
+            return `
+              <div class="bg-white rounded-2xl border ${overdue ? 'border-red-300 ring-1 ring-red-100' : 'border-slate-200'} p-4 shadow-xs">
+                <div class="flex items-start justify-between gap-2 mb-2">
+                  <div>
+                    <div class="font-bold text-slate-900 text-sm">${esc(v.brand)} ${esc(v.name)}</div>
+                    <div class="text-[11px] text-slate-500">${esc(v.regNo)} &bull; Booking ${esc(b.id)}</div>
+                  </div>
+                  ${overdue ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">OVERDUE</span>' : statusBadge('Active')}
+                </div>
+                <div class="text-xs text-slate-600 space-y-1 my-3 bg-slate-50 p-3 rounded-xl">
+                  <div><span class="font-semibold">Customer:</span> ${esc(c.name)} (${esc(c.mobile)})</div>
+                  <div><span class="font-semibold">Due Return:</span> ${fmtDateTime(b.returnDate)}</div>
+                  <div><span class="font-semibold">Start Odometer:</span> ${Number(v.odometer).toLocaleString()} km</div>
+                </div>
+                <button onclick="openReturnModal('${b.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+                  <i data-lucide="clipboard-check" class="w-4 h-4"></i> Process Return & Inspection
+                </button>
+              </div>`;
+          }).join('')}
+        </div>
+      `}
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200">
+        <h3 class="text-sm font-bold text-slate-900">Completed Vehicle Returns Log</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="px-4 py-3 font-semibold">Return ID</th>
+              <th class="px-4 py-3 font-semibold">Booking & Vehicle</th>
+              <th class="px-4 py-3 font-semibold">Returned On</th>
+              <th class="px-4 py-3 font-semibold">Km Driven</th>
+              <th class="px-4 py-3 font-semibold">Fuel & Damages</th>
+              <th class="px-4 py-3 font-semibold">Extra Charges</th>
+              <th class="px-4 py-3 font-semibold text-right">Invoice</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${completedReturns.map(r => {
+              const v = db.vehicles.find(x => x.id === r.vehicleId) || {};
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-4 py-3 font-bold">${esc(r.id)}</td>
+                  <td class="px-4 py-3"><div class="font-semibold">${esc(r.bookingId)}</div><div class="text-[11px] text-slate-500">${esc(v.brand)} ${esc(v.name)}</div></td>
+                  <td class="px-4 py-3">${fmtDateTime(r.actualReturnDate)}</td>
+                  <td class="px-4 py-3">${r.kmDriven} km <span class="text-[11px] text-slate-400">(${r.startKm}→${r.returnKm})</span></td>
+                  <td class="px-4 py-3">Fuel: ${esc(r.fuelLevel)} &bull; ${r.damages.length ? r.damages.join(', ') : 'No Damage'}</td>
+                  <td class="px-4 py-3 font-bold ${r.totalExtraCharge>0?'text-amber-600':'text-emerald-600'}">${money(r.totalExtraCharge)}</td>
+                  <td class="px-4 py-3 text-right"><button onclick="viewBookingInvoice('${r.bookingId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 font-semibold">Final Bill</button></td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  lucide.createIcons();
+}
+
+function openReturnModal(bookingId) {
+  const b = db.bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+  const c = db.customers.find(x => x.id === b.customerId) || {};
+  const fin = getBookingFinancials(b);
+  const nowStr = toInputDateTime(new Date());
+
+  openModal(`Vehicle Return & Final Bill — ${b.id}`, `
+    <form onsubmit="saveReturn(event, '${b.id}')" class="space-y-4 text-xs">
+      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-2">
+        <div>
+          <div class="font-bold text-slate-900">${esc(v.brand)} ${esc(v.name)} (${esc(v.regNo)})</div>
+          <div class="text-slate-500">Customer: ${esc(c.name)} &bull; Scheduled Return: ${fmtDateTime(b.returnDate)}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-slate-500">Allowed Km: <strong>${b.days * (v.dailyKmLimit || 250)} km</strong></div>
+          <div class="text-slate-500">Extra Km Rate: <strong>${money(v.extraKmRate || 12)}/km</strong></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Actual Return Date & Time *</label>
+          <input id="ret-date" type="datetime-local" name="actualReturnDate" required value="${nowStr}" onchange="recalcReturnPreview('${b.id}')" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Start Odometer (km)</label>
+          <input id="ret-start-km" type="number" name="startKm" readonly value="${v.odometer || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Return Odometer (km) *</label>
+          <input id="ret-end-km" type="number" min="${v.odometer || 0}" name="returnKm" required value="${(v.odometer || 0) + 120}" oninput="recalcReturnPreview('${b.id}')" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Fuel Level</label>
+          <select name="fuelLevel" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option>Full</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Empty</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Fuel Shortage Charge (${db.settings.currencySymbol})</label>
+          <input id="ret-fuel-fee" type="number" min="0" name="fuelCharge" value="0" oninput="recalcReturnPreview('${b.id}')" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Damage Charge (${db.settings.currencySymbol})</label>
+          <input id="ret-dmg-fee" type="number" min="0" name="damageCharge" value="0" oninput="recalcReturnPreview('${b.id}')" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1.5">Damage Inspection Checklist</label>
+        <div class="flex flex-wrap gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          ${['Body Scratches','Dents','Windshield Crack','Tire Damage','Interior Stain'].map(d => `
+            <label class="inline-flex items-center gap-1.5 font-medium text-slate-700">
+              <input type="checkbox" name="damages" value="${d}" class="rounded text-red-600" /> ${d}
+            </label>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Late Return Fee (Auto / Editable)</label>
+          <input id="ret-late-fee" type="number" min="0" name="lateCharge" value="0" oninput="recalcReturnPreview('${b.id}', true)" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Extra Km Fee (Auto / Editable)</label>
+          <input id="ret-km-fee" type="number" min="0" name="extraKmCharge" value="0" oninput="recalcReturnPreview('${b.id}', true)" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1">Inspection Notes</label>
+        <input name="notes" placeholder="Vehicle condition remarks..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+      </div>
+
+      <div class="p-4 rounded-xl bg-navy-900 text-white space-y-1.5">
+        <div class="flex justify-between text-slate-300"><span>Original Rental Total:</span><span>${money(b.totalAmount)}</span></div>
+        <div class="flex justify-between text-amber-300"><span>Total Return Extra Charges:</span><span id="ret-extra-sum">${money(0)}</span></div>
+        <div class="flex justify-between text-emerald-300"><span>Already Paid (Advance/Rental):</span><span>-${money(fin.netPaid)}</span></div>
+        <div class="flex justify-between border-t border-slate-700 pt-2 text-base font-extrabold">
+          <span>Final Balance Payable:</span><span id="ret-final-due" class="text-blue-400">${money(fin.balanceDue)}</span>
+        </div>
+        <div class="text-[11px] text-slate-400">Security Deposit Held: ${money(fin.depositHeld)}</div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <label class="inline-flex items-center gap-2 font-semibold text-slate-700">
+          <input type="checkbox" name="settleNow" checked class="rounded text-blue-600" /> Record Final Settlement Payment Now
+          <select name="settleMode" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs">
+            <option>UPI</option><option>Cash</option><option>Card</option><option>Online</option>
+          </select>
+        </label>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Complete Return</button>
+        </div>
+      </div>
+    </form>
+  `, 'max-w-3xl');
+  recalcReturnPreview(b.id);
+}
+
+function recalcReturnPreview(bookingId, manualOverride = false) {
+  const b = db.bookings.find(x => x.id === bookingId);
+  const v = db.vehicles.find(x => x.id === b.vehicleId) || {};
+  const fin = getBookingFinancials(b);
+
+  const actDate = new Date(document.getElementById('ret-date').value);
+  const schedDate = new Date(b.returnDate);
+  const startKm = Number(document.getElementById('ret-start-km').value || 0);
+  const endKm = Number(document.getElementById('ret-end-km').value || 0);
+
+  if (!manualOverride) {
+    const lateHours = Math.max(0, (actDate - schedDate) / 3600000);
+    const lateCharge = lateHours > 1 ? Math.round((v.pricePerDay / 24) * (db.settings.lateFeeMultiplier || 1.5) * lateHours) : 0;
+    document.getElementById('ret-late-fee').value = lateCharge;
+
+    const kmDriven = Math.max(0, endKm - startKm);
+    const allowedKm = b.days * (v.dailyKmLimit || 250);
+    const extraKm = Math.max(0, kmDriven - allowedKm);
+    const extraKmCharge = extraKm * (v.extraKmRate || 12);
+    document.getElementById('ret-km-fee').value = extraKmCharge;
+  }
+
+  const lateFee = Number(document.getElementById('ret-late-fee').value || 0);
+  const kmFee = Number(document.getElementById('ret-km-fee').value || 0);
+  const dmgFee = Number(document.getElementById('ret-dmg-fee').value || 0);
+  const fuelFee = Number(document.getElementById('ret-fuel-fee').value || 0);
+  const extraSum = lateFee + kmFee + dmgFee + fuelFee;
+  const finalDue = Math.max(0, (b.totalAmount - b.extraCharges) + extraSum - fin.netPaid);
+
+  document.getElementById('ret-extra-sum').textContent = money(extraSum);
+  document.getElementById('ret-final-due').textContent = money(finalDue);
+}
+
+function saveReturn(e, bookingId) {
+  e.preventDefault();
+  const b = db.bookings.find(x => x.id === bookingId);
+  const v = db.vehicles.find(x => x.id === b.vehicleId);
+  const fd = new FormData(e.target);
+
+  const startKm = Number(fd.get('startKm'));
+  const returnKm = Number(fd.get('returnKm'));
+  if (returnKm < startKm) {
+    showToast('Return odometer cannot be less than start odometer.', 'error');
+    return;
+  }
+
+  const damages = fd.getAll('damages');
+  const lateCharge = Number(fd.get('lateCharge')) || 0;
+  const extraKmCharge = Number(fd.get('extraKmCharge')) || 0;
+  const damageCharge = Number(fd.get('damageCharge')) || 0;
+  const fuelCharge = Number(fd.get('fuelCharge')) || 0;
+  const totalExtraCharge = lateCharge + extraKmCharge + damageCharge + fuelCharge;
+
+  const retRecord = {
+    id: uid('RET'),
+    bookingId: b.id,
+    vehicleId: b.vehicleId,
+    actualReturnDate: fd.get('actualReturnDate'),
+    startKm,
+    returnKm,
+    kmDriven: returnKm - startKm,
+    fuelLevel: fd.get('fuelLevel'),
+    damages,
+    lateCharge,
+    extraKmCharge,
+    damageCharge,
+    fuelCharge,
+    totalExtraCharge,
+    notes: fd.get('notes').trim(),
+    processedBy: currentUser.name
+  };
+
+  db.returns.push(retRecord);
+  b.extraCharges = totalExtraCharge;
+  b.totalAmount = (b.baseAmount - b.discount + b.taxAmount) + totalExtraCharge;
+  b.status = 'Completed';
+
+  if (v) {
+    v.odometer = returnKm;
+    const hasDmg = damages.length > 0 || damageCharge > 0;
+    v.status = hasDmg ? 'Maintenance' : 'Available';
+    if (hasDmg) v.maintenanceStatus = 'In Service';
+  }
+
+  if (fd.get('settleNow') === 'on') {
+    const fin = getBookingFinancials(b);
+    if (fin.balanceDue > 0) {
+      db.payments.push({
+        id: uid('PAY'),
+        bookingId: b.id,
+        customerId: b.customerId,
+        type: 'Final Settlement',
+        mode: fd.get('settleMode'),
+        amount: fin.balanceDue,
+        date: new Date().toISOString(),
+        reference: 'SET-' + Math.floor(1000+Math.random()*9000),
+        notes: 'Settled during vehicle return'
+      });
+    }
+  }
+
+  logActivity('Processed Vehicle Return', `${retRecord.id} for ${b.id} (${retRecord.kmDriven} km driven)`);
+  saveDB();
+  closeModal();
+  showToast('Vehicle return completed & final bill generated');
+  renderCurrentPage();
+  viewBookingInvoice(b.id);
+}
+
+/* ============================================================================
+   12. MODULE 7: EXPENSES & MAINTENANCE REMINDERS
+============================================================================ */
+function renderExpenses() {
+  const alerts = getMaintenanceAlerts();
+  const totalExp = db.expenses.reduce((s,e) => s + Number(e.amount), 0);
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Maintenance Reminders & Service Schedule</h3>
+            <p class="text-xs text-slate-500">Vehicles due by date, odometer threshold, or flagged status</p>
+          </div>
+        </div>
+        ${alerts.length === 0 ? `<p class="text-xs text-emerald-700 bg-emerald-50 p-4 rounded-xl font-semibold">All fleet vehicles are in healthy condition!</p>` : `
+          <div class="space-y-2.5">
+            ${alerts.map(v => `
+              <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs">
+                <div>
+                  <div class="font-bold text-slate-900">${esc(v.brand)} ${esc(v.name)} (${esc(v.regNo)})</div>
+                  <div class="text-slate-600">Odometer: ${v.odometer.toLocaleString()} km &bull; Next Service: ${fmtDate(v.nextServiceDate)} &bull; ${statusBadge(v.maintenanceStatus)}</div>
+                </div>
+                <button onclick="markVehicleServiced('${v.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Mark Serviced</button>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+
+      <div class="bg-navy-900 text-white rounded-2xl p-5 flex flex-col justify-between">
+        <div>
+          <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Recorded Expenses</div>
+          <div class="text-3xl font-extrabold mt-2">${money(totalExp)}</div>
+          <p class="text-xs text-slate-400 mt-1">Across ${db.expenses.length} operational & maintenance entries</p>
+        </div>
+        <button onclick="openExpenseModal()" class="mt-6 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Add Expense Entry
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Expense Ledger</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+            <tr>
+              <th class="px-5 py-3 font-semibold">Date</th>
+              <th class="px-5 py-3 font-semibold">Category</th>
+              <th class="px-5 py-3 font-semibold">Vehicle</th>
+              <th class="px-5 py-3 font-semibold">Description & Vendor</th>
+              <th class="px-5 py-3 font-semibold">Amount</th>
+              <th class="px-5 py-3 font-semibold text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${[...db.expenses].sort((a,b)=>new Date(b.date)-new Date(a.date)).map(ex => {
+              const v = db.vehicles.find(x => x.id === ex.vehicleId);
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-5 py-3">${fmtDate(ex.date)}</td>
+                  <td class="px-5 py-3 font-semibold">${esc(ex.category)}</td>
+                  <td class="px-5 py-3">${v ? `${esc(v.brand)} ${esc(v.name)}` : 'General Fleet'}</td>
+                  <td class="px-5 py-3"><div class="text-slate-900">${esc(ex.description)}</div><div class="text-[11px] text-slate-400">Vendor: ${esc(ex.vendor || '—')}</div></td>
+                  <td class="px-5 py-3 font-bold text-red-600">${money(ex.amount)}</td>
+                  <td class="px-5 py-3 text-right">
+                    <button onclick="deleteExpense('${ex.id}')" class="p-1.5 rounded-lg text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  lucide.createIcons();
+}
+
+function markVehicleServiced(id) {
+  const v = db.vehicles.find(x => x.id === id);
+  if (!v) return;
+  const next = new Date();
+  next.setMonth(next.getMonth() + 3);
+  v.maintenanceStatus = 'Good';
+  if (v.status === 'Maintenance') v.status = 'Available';
+  v.lastServiceOdometer = v.odometer;
+  v.nextServiceDate = next.toISOString().slice(0, 10);
+  logActivity('Vehicle Serviced', `${v.brand} ${v.name} (${v.regNo}) marked Good`);
+  saveDB();
+  showToast(`${v.name} marked serviced & Available`);
+  renderExpenses();
+}
+
+function openExpenseModal() {
+  openModal('Add Fleet / Operating Expense', `
+    <form onsubmit="saveExpense(event)" class="space-y-4 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Category</label>
+          <select name="category" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option>Maintenance & Repair</option><option>Fuel & Wash</option><option>Insurance</option><option>Staff Salary</option><option>Office & Utilities</option><option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Linked Vehicle (Optional)</label>
+          <select name="vehicleId" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="">General / Non-Vehicle</option>
+            ${db.vehicles.map(v => `<option value="${v.id}">${esc(v.brand)} ${esc(v.name)} (${esc(v.regNo)})</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Amount (${db.settings.currencySymbol}) *</label>
+          <input type="number" min="1" required name="amount" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Date *</label>
+          <input type="date" required name="date" value="${new Date().toISOString().slice(0,10)}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Vendor / Garage</label>
+          <input name="vendor" placeholder="Service center or payee" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Description *</label>
+          <input name="description" required placeholder="Details of expense" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Expense</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveExpense(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const ex = {
+    id: uid('EXP'),
+    category: fd.get('category'),
+    vehicleId: fd.get('vehicleId'),
+    amount: Number(fd.get('amount')),
+    date: fd.get('date'),
+    vendor: fd.get('vendor').trim(),
+    description: fd.get('description').trim()
+  };
+  db.expenses.push(ex);
+  logActivity('Added Expense', `${ex.category}: ${money(ex.amount)} (${ex.description})`);
+  saveDB();
+  closeModal();
+  showToast('Expense recorded');
+  renderExpenses();
+}
+
+function deleteExpense(id) {
+  if (!confirm('Delete this expense entry?')) return;
+  db.expenses = db.expenses.filter(x => x.id !== id);
+  saveDB();
+  showToast('Expense removed');
+  renderExpenses();
+}
+
+/* ============================================================================
+   13. MODULE 8: REPORTS & ANALYTICS (PDF & EXCEL EXPORTS)
+============================================================================ */
+let revenueGranularity = 'monthly';
+
+function getReportDataset(tab) {
+  if (tab === 'revenue') {
+    const groups = {};
+    db.payments.filter(p => ['Advance','Rental Payment','Final Settlement'].includes(p.type)).forEach(p => {
+      const d = new Date(p.date);
+      let key;
+      if (revenueGranularity === 'daily') key = d.toISOString().slice(0,10);
+      else if (revenueGranularity === 'weekly') {
+        const start = new Date(d); start.setDate(d.getDate() - d.getDay());
+        key = 'Week of ' + start.toISOString().slice(0,10);
+      } else {
+        key = d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+      }
+      groups[key] = (groups[key] || 0) + Number(p.amount);
+    });
+    return {
+      title: `Revenue Report (${revenueGranularity.toUpperCase()})`,
+      cols: ['Period', 'Collected Revenue'],
+      rows: Object.entries(groups).map(([k, v]) => [k, v])
+    };
+  }
+  if (tab === 'vehicle') {
+    return {
+      title: 'Vehicle-Wise Rental Performance',
+      cols: ['Vehicle', 'Reg No', 'Trips', 'Days Rented', 'Gross Billed', 'Maintenance Cost', 'Net Yield'],
+      rows: db.vehicles.map(v => {
+        const bks = db.bookings.filter(b => b.vehicleId === v.id && b.status !== 'Cancelled');
+        const days = bks.reduce((s,b)=>s+b.days,0);
+        const rev = bks.reduce((s,b)=>s+Number(b.totalAmount),0);
+        const exp = db.expenses.filter(e=>e.vehicleId===v.id).reduce((s,e)=>s+Number(e.amount),0);
+        return [`${v.brand} ${v.name}`, v.regNo, bks.length, days, rev, exp, rev - exp];
+      })
+    };
+  }
+  if (tab === 'customer') {
+    return {
+      title: 'Customer-Wise Rental Report',
+      cols: ['Customer', 'Mobile', 'KYC', 'Bookings', 'Total Billed', 'Paid', 'Pending Balance'],
+      rows: db.customers.map(c => {
+        const bks = db.bookings.filter(b => b.customerId === c.id && b.status !== 'Cancelled');
+        const billed = bks.reduce((s,b)=>s+Number(b.totalAmount),0);
+        const paid = bks.reduce((s,b)=>s+getBookingFinancials(b).netPaid,0);
+        return [c.name, c.mobile, c.verificationStatus, bks.length, billed, paid, Math.max(0, billed - paid)];
+      })
+    };
+  }
+  if (tab === 'booking') {
+    return {
+      title: 'All Bookings Report',
+      cols: ['Booking ID', 'Customer', 'Vehicle', 'Pickup', 'Return', 'Days', 'Total Bill', 'Status'],
+      rows: db.bookings.map(b => {
+        const c = db.customers.find(x=>x.id===b.customerId) || {};
+        const v = db.vehicles.find(x=>x.id===b.vehicleId) || {};
+        return [b.id, c.name || '', `${v.brand||''} ${v.name||''}`, fmtDate(b.pickupDate), fmtDate(b.returnDate), b.days, b.totalAmount, b.status];
+      })
+    };
+  }
+  if (tab === 'pending') {
+    const pend = db.bookings.filter(b => b.status !== 'Cancelled' && getBookingFinancials(b).balanceDue > 0);
+    return {
+      title: 'Pending Payments Report',
+      cols: ['Booking ID', 'Customer', 'Mobile', 'Total Bill', 'Paid', 'Balance Due'],
+      rows: pend.map(b => {
+        const c = db.customers.find(x=>x.id===b.customerId) || {};
+        const fin = getBookingFinancials(b);
+        return [b.id, c.name || '', c.mobile || '', b.totalAmount, fin.netPaid, fin.balanceDue];
+      })
+    };
+  }
+  const totalRev = db.payments.filter(p=>['Advance','Rental Payment','Final Settlement'].includes(p.type)).reduce((s,p)=>s+Number(p.amount),0)
+    - db.payments.filter(p=>p.type==='Cancellation Refund').reduce((s,p)=>s+Number(p.amount),0);
+  const totalExp = db.expenses.reduce((s,e)=>s+Number(e.amount),0);
+  const byCat = {};
+  db.expenses.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount); });
+  return {
+    title: 'Profit & Expense Summary',
+    cols: ['Line Item', 'Amount'],
+    rows: [
+      ['Gross Collected Rental Revenue', totalRev],
+      ...Object.entries(byCat).map(([k,v]) => [`Expense: ${k}`, -v]),
+      ['Total Operating Expenses', -totalExp],
+      ['Net Operating Profit', totalRev - totalExp]
+    ]
+  };
+}
+
+function renderReports() {
+  const tabs = [
+    ['revenue', 'Revenue Analytics'],
+    ['vehicle', 'Vehicle-Wise'],
+    ['customer', 'Customer-Wise'],
+    ['booking', 'Bookings'],
+    ['pending', 'Pending Payments'],
+    ['profit', 'Profit & Expense']
+  ];
+  const ds = getReportDataset(activeReportTab);
+  const currencyCols = ['Collected Revenue','Gross Billed','Maintenance Cost','Net Yield','Total Billed','Paid','Pending Balance','Total Bill','Balance Due','Amount'];
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-1.5">
+        ${tabs.map(([id, label]) => `
+          <button onclick="activeReportTab='${id}'; renderReports()"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${activeReportTab===id ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            ${label}
+          </button>
+        `).join('')}
+      </div>
+      <div class="flex items-center gap-2">
+        ${activeReportTab === 'revenue' ? `
+          <select onchange="revenueGranularity=this.value; renderReports()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+            <option value="daily" ${revenueGranularity==='daily'?'selected':''}>Daily</option>
+            <option value="weekly" ${revenueGranularity==='weekly'?'selected':''}>Weekly</option>
+            <option value="monthly" ${revenueGranularity==='monthly'?'selected':''}>Monthly</option>
+          </select>
+        ` : ''}
+        <button onclick="exportReportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel (.xlsx)
+        </button>
+        <button onclick="exportReportPDF()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+          <i data-lucide="file-text" class="w-4 h-4"></i> Export PDF
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200">
+        <h3 class="text-sm font-bold text-slate-900">${esc(ds.title)}</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+            <tr>${ds.cols.map(c => `<th class="px-5 py-3 font-semibold">${esc(c)}</th>`).join('')}</tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${ds.rows.length === 0 ? `<tr><td colspan="${ds.cols.length}" class="p-8 text-center text-slate-500">No records for this report.</td></tr>` :
+              ds.rows.map(r => `
+                <tr class="hover:bg-slate-50">
+                  ${r.map((cell, idx) => {
+                    const colName = ds.cols[idx];
+                    const isMoney = currencyCols.includes(colName);
+                    return `<td class="px-5 py-3.5 ${isMoney ? 'font-bold text-slate-900' : 'text-slate-700'}">${isMoney ? money(cell) : esc(cell)}</td>`;
+                  }).join('')}
+                </tr>
+              `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  lucide.createIcons();
+}
+
+function exportReportPDF() {
+  if (!window.jspdf) return;
+  const ds = getReportDataset(activeReportTab);
+  const currencyCols = ['Collected Revenue','Gross Billed','Maintenance Cost','Net Yield','Total Billed','Paid','Pending Balance','Total Bill','Balance Due','Amount'];
+  const body = ds.rows.map(r => r.map((cell, i) => currencyCols.includes(ds.cols[i]) ? pdfMoney(cell) : String(cell)));
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: ds.cols.length > 5 ? 'landscape' : 'portrait' });
+  doc.setFontSize(14);
+  doc.text(`${db.settings.companyName} — ${ds.title}`, 14, 16);
+  doc.setFontSize(9);
+  doc.text(`Generated on ${fmtDateTime(new Date())}`, 14, 22);
+  doc.autoTable({ startY: 28, head: [ds.cols], body, headStyles: { fillColor: [15, 23, 42] } });
+  doc.save(`${activeReportTab}_report.pdf`);
+  showToast('PDF report exported');
+}
+
+function exportReportExcel() {
+  if (!window.XLSX) return;
+  const ds = getReportDataset(activeReportTab);
+  const aoa = [ds.cols, ...ds.rows];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Report');
+  XLSX.writeFile(wb, `${activeReportTab}_report.xlsx`);
+  showToast('Excel (.xlsx) report exported');
+}
+
+/* ============================================================================
+   14. MODULE 9: STAFF MANAGEMENT & ACTIVITY AUDIT LOG
+============================================================================ */
+function renderStaff() {
+  if (!hasPerm('staff')) {
+    document.getElementById('main-content').innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center text-sm text-red-600 font-semibold">Access Restricted: Admin permission required.</div>`;
+    return;
+  }
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="flex justify-between items-center mb-5">
+      <div><h3 class="text-sm font-bold text-slate-900">Employee Accounts & Role Permissions</h3></div>
+      <button onclick="openStaffModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5">
+        <i data-lucide="user-plus" class="w-4 h-4"></i> Add Staff Member
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden mb-6">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase border-b">
+            <tr>
+              <th class="px-5 py-3 font-semibold">Staff Name</th>
+              <th class="px-5 py-3 font-semibold">Email / Mobile</th>
+              <th class="px-5 py-3 font-semibold">Role</th>
+              <th class="px-5 py-3 font-semibold">Permissions</th>
+              <th class="px-5 py-3 font-semibold">Status</th>
+              <th class="px-5 py-3 font-semibold text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${db.staff.map(s => `
+              <tr>
+                <td class="px-5 py-3.5 font-bold text-slate-900">${esc(s.name)}</td>
+                <td class="px-5 py-3.5"><div>${esc(s.email)}</div><div class="text-[11px] text-slate-400">${esc(s.mobile)}</div></td>
+                <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-navy-900 text-white">${esc(s.role)}</span></td>
+                <td class="px-5 py-3.5 text-[11px] text-slate-600 max-w-xs">${s.role==='Admin' ? 'All System Permissions' : esc((s.permissions||[]).join(', '))}</td>
+                <td class="px-5 py-3.5">${s.active ? statusBadge('Verified').replace('Verified','Active') : statusBadge('Rejected').replace('Rejected','Inactive')}</td>
+                <td class="px-5 py-3.5 text-right space-x-1">
+                  <button onclick="openStaffModal('${s.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 font-semibold text-slate-700">Edit</button>
+                  ${s.id !== currentUser.id ? `<button onclick="toggleStaffActive('${s.id}')" class="px-2.5 py-1 rounded-lg border border-slate-200 font-semibold">${s.active?'Deactivate':'Activate'}</button>` : ''}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200"><h3 class="text-sm font-bold text-slate-900">Staff Activity Audit Log</h3></div>
+      <div class="max-h-96 overflow-y-auto divide-y divide-slate-100 text-xs">
+        ${db.activityLogs.slice(0, 50).map(l => `
+          <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-slate-900">${esc(l.user)}</span>
+              <span class="text-[11px] text-blue-600 font-semibold mx-1">(${esc(l.role)})</span>
+              <span class="font-semibold text-slate-700">${esc(l.action)}:</span>
+              <span class="text-slate-600">${esc(l.details)}</span>
+            </div>
+            <div class="text-[11px] text-slate-400">${fmtDateTime(l.timestamp)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  lucide.createIcons();
+}
+
+function openStaffModal(id = null) {
+  const s = id ? db.staff.find(x => x.id === id) : { role: 'Staff', permissions: ['vehicles','customers','bookings','payments','returns'], active: true };
+  const allPerms = ['vehicles','customers','bookings','payments','returns','expenses','reports','staff','settings','delete'];
+  openModal(id ? 'Edit Staff Account' : 'Add Staff Account', `
+    <form onsubmit="saveStaff(event, '${id || ''}')" class="space-y-4 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Full Name *</label>
+          <input name="name" required value="${esc(s.name || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Mobile *</label>
+          <input name="mobile" required value="${esc(s.mobile || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Email *</label>
+          <input type="email" name="email" required value="${esc(s.email || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Role</label>
+          <select name="role" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['Admin','Manager','Staff'].map(r => `<option ${s.role===r?'selected':''}>${r}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1.5">Module Permissions (Admins inherit all)</label>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border">
+          ${allPerms.map(p => `
+            <label class="inline-flex items-center gap-1.5 capitalize">
+              <input type="checkbox" name="permissions" value="${p}" ${(s.permissions||[]).includes(p)?'checked':''} class="rounded text-blue-600" /> ${p}
+            </label>
+          `).join('')}
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Staff</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveStaff(e, id) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const email = fd.get('email').trim().toLowerCase();
+  const perms = fd.getAll('permissions');
+
+  if (!id && db.staff.some(s => s.email.toLowerCase() === email)) {
+    showToast('Email already exists', 'error');
+    return;
+  }
+
+  if (id) {
+    const s = db.staff.find(x => x.id === id);
+    s.name = fd.get('name').trim();
+    s.mobile = fd.get('mobile').trim();
+    s.email = email;
+    s.role = fd.get('role');
+    s.permissions = perms;
+    logActivity('Updated Staff', `${s.name} (${s.role})`);
+    showToast('Staff account updated');
+  } else {
+    db.staff.push({
+      id: uid('STF'),
+      name: fd.get('name').trim(),
+      mobile: fd.get('mobile').trim(),
+      email,
+      role: fd.get('role'),
+      permissions: perms,
+      active: true,
+      createdAt: new Date().toISOString()
+    });
+    logActivity('Created Staff', `${fd.get('name')} (${fd.get('role')})`);
+    showToast('Staff account created');
+  }
+  saveDB();
+  renderOperatorPanel();
+  closeModal();
+  renderStaff();
+}
+
+function toggleStaffActive(id) {
+  const s = db.staff.find(x => x.id === id);
+  if (!s) return;
+  s.active = !s.active;
+  logActivity('Toggled Staff Status', `${s.name} → ${s.active ? 'Active' : 'Inactive'}`);
+  saveDB();
+  renderOperatorPanel();
+  renderStaff();
+}
+
+/* ============================================================================
+   15. MODULE 10: SETTINGS, NOTIFICATIONS & BACKUP
+============================================================================ */
+function renderSettings() {
+  if (!hasPerm('settings')) {
+    document.getElementById('main-content').innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center text-sm text-red-600 font-semibold">Access Restricted.</div>`;
+    return;
+  }
+  const s = db.settings;
+  document.getElementById('main-content').innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <form onsubmit="saveSettings(event)" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4 text-xs">
+        <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">Company, WhatsApp & Billing Configuration</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div><label class="font-semibold text-slate-600 block mb-1">Company Name</label><input name="companyName" required value="${esc(s.companyName)}" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="font-semibold text-slate-600 block mb-1">GSTIN</label><input name="gstNumber" value="${esc(s.gstNumber)}" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="font-semibold text-slate-600 block mb-1">Phone</label><input name="companyPhone" value="${esc(s.companyPhone)}" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="font-semibold text-slate-600 block mb-1">Email</label><input name="companyEmail" value="${esc(s.companyEmail)}" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div class="sm:col-span-2"><label class="font-semibold text-slate-600 block mb-1">Business Address</label><input name="companyAddress" value="${esc(s.companyAddress)}" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="font-semibold text-slate-600 block mb-1">Default GST Rate (%)</label><input type="number" name="gstRate" value="${s.gstRate}" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="font-semibold text-slate-600 block mb-1">Late Fee Multiplier</label><input type="number" step="0.1" name="lateFeeMultiplier" value="${s.lateFeeMultiplier}" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="font-semibold text-slate-600 block mb-1">Default WhatsApp Country Code</label><input name="defaultCountryCode" value="${esc(s.defaultCountryCode || '91')}" placeholder="91" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        </div>
+        <label class="flex items-center gap-2 pt-2 font-medium text-slate-700">
+          <input type="checkbox" name="autoConfirmBookings" ${s.autoConfirmBookings ? 'checked' : ''} class="rounded text-blue-600" />
+          Enable Automatic Booking Confirmation by default
+        </label>
+        <div class="pt-3"><button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Settings</button></div>
+      </form>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4 text-xs">
+        <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">Data Backup & Recovery</h3>
+        <p class="text-slate-500">Export your entire database (vehicles, customers, bookings, payments, logs) as JSON for safe backup or migrate to another device.</p>
+        <button onclick="exportBackupJSON()" class="w-full py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold">Download JSON Backup</button>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Restore from JSON Backup</label>
+          <input type="file" accept=".json" onchange="importBackupJSON(this)" class="w-full text-slate-500" />
+        </div>
+        <div class="pt-4 border-t border-slate-100">
+          <button onclick="resetDemoDatabase()" class="w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-semibold border border-red-200">Reset to Factory Demo Data</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function saveSettings(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  db.settings.companyName = fd.get('companyName').trim();
+  db.settings.gstNumber = fd.get('gstNumber').trim();
+  db.settings.companyPhone = fd.get('companyPhone').trim();
+  db.settings.companyEmail = fd.get('companyEmail').trim();
+  db.settings.companyAddress = fd.get('companyAddress').trim();
+  db.settings.gstRate = Number(fd.get('gstRate')) || 0;
+  db.settings.lateFeeMultiplier = Number(fd.get('lateFeeMultiplier')) || 1.5;
+  db.settings.defaultCountryCode = fd.get('defaultCountryCode').replace(/\D/g, '') || '91';
+  db.settings.autoConfirmBookings = fd.get('autoConfirmBookings') === 'on';
+  document.getElementById('sidebar-company-name').textContent = db.settings.companyName;
+  logActivity('Updated Settings', 'Modified company, WhatsApp & billing defaults');
+  saveDB();
+  showToast('Business settings saved');
+}
+
+function exportBackupJSON() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `driveops_backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  showToast('Database backup downloaded');
+}
+
+function importBackupJSON(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed.vehicles || !parsed.bookings || !parsed.staff) throw new Error('Invalid backup format');
+      db = parsed;
+      saveDB();
+      renderOperatorPanel();
+      showToast('Database restored successfully');
+      renderCurrentPage();
+    } catch (err) {
+      showToast('Invalid JSON backup file', 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetDemoDatabase() {
+  if (!confirm('This will overwrite all current data with fresh demo records. Continue?')) return;
+  db = createSeedDB();
+  currentUser = db.staff[0];
+  localStorage.setItem(OPERATOR_KEY, currentUser.id);
+  saveDB();
+  renderOperatorPanel();
+  showToast('Demo database restored');
+  renderCurrentPage();
+}
+
+function openNotificationsModal() {
+  const alerts = getMaintenanceAlerts();
+  const overdue = db.bookings.filter(b => b.status === 'Active' && new Date(b.returnDate) < new Date());
+  openModal('Alerts & Notification Dispatch Log', `
+    <div class="space-y-5 text-xs">
+      <div>
+        <h4 class="font-bold text-slate-900 mb-2">Active Operational Alerts (${alerts.length + overdue.length})</h4>
+        <div class="space-y-2">
+          ${overdue.map(b => {
+            const v = db.vehicles.find(x=>x.id===b.vehicleId) || {};
+            const c = db.customers.find(x=>x.id===b.customerId) || {};
+            return `<div class="p-3 rounded-xl bg-red-50 border border-red-200 flex justify-between items-center">
+              <div><strong class="text-red-800">Overdue Return (${b.id}):</strong> ${esc(v.name)} with ${esc(c.name)} (Due ${fmtDateTime(b.returnDate)})</div>
+              <button onclick="closeModal(); openReturnModal('${b.id}')" class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold">Return</button>
+            </div>`;
+          }).join('')}
+          ${alerts.map(v => `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex justify-between items-center">
+              <div><strong class="text-amber-900">Maintenance Alert:</strong> ${esc(v.brand)} ${esc(v.name)} (${esc(v.regNo)}) — ${esc(v.maintenanceStatus)}</div>
+              <button onclick="closeModal(); navigate('expenses')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold">Manage</button>
+            </div>
+          `).join('')}
+          ${alerts.length + overdue.length === 0 ? '<p class="text-slate-500">No urgent alerts right now.</p>' : ''}
+        </div>
+      </div>
+
+      <div>
+        <h4 class="font-bold text-slate-900 mb-2">WhatsApp / Email Notification Log</h4>
+        <div class="max-h-60 overflow-y-auto divide-y divide-slate-100 border rounded-xl">
+          ${db.notifications.map(n => `
+            <div class="p-3">
+              <div class="flex justify-between font-semibold text-slate-800">
+                <span><span class="text-blue-600">[${esc(n.channel)}]</span> → ${esc(n.recipient)}</span>
+                <span class="text-[11px] text-slate-400">${fmtDateTime(n.timestamp)}</span>
+              </div>
+              <div class="text-slate-600 mt-0.5">${esc(n.message)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+/* ============================================================================
+   16. BOOTSTRAP APP DIRECTLY (NO LOGIN PAGE)
+============================================================================ */
+(function bootstrap() {
+  initDB();
+  const savedOpId = localStorage.getItem(OPERATOR_KEY);
+  const found = db.staff.find(s => s.id === savedOpId && s.active);
+  currentUser = found || db.staff.find(s => s.active) || db.staff[0];
+  enterApp();
+})();
+</script>
+</body>
+</html>
+
